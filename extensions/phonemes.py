@@ -289,7 +289,8 @@ def record_alignment(alignment: list) -> dict:
     """
     from extensions.db import get_db
     db = get_db()
-    ensure_schema(db)
+    if not db.in_transaction:
+        ensure_schema(db)
     now_ms = int(time.time() * 1000)
 
     hits, misses, examples = {}, {}, {}
@@ -340,7 +341,6 @@ def record_alignment(alignment: list) -> dict:
             (node_id, strength, old_hits + h, old_misses + m,
              examples.get(p) or (row['example'] if row else None), now_ms),
         )
-    db.commit()
     return {'phonemes': len(touched), 'hits': sum(hits.values()),
             'misses': sum(misses.values())}
 

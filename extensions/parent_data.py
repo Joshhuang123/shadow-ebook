@@ -34,6 +34,7 @@ from extensions.auth import (
     _login_clear, _login_remaining, _api_rate_limit_ok,
 )
 from extensions.db import get_db, write_txn
+from extensions import learning
 
 
 logger = logging.getLogger(__name__)
@@ -201,7 +202,7 @@ def _save_parent_data(data: dict):
     现在只剩 reset / 测试用; 业务热路径请走下面的行级 helper。
     """
     now = int(time.time() * 1000)
-    with write_txn() as conn:
+    with learning.transaction() as conn:
         for name in _SECTION_NAMES:
             section = data.get(name)
             if section is None:
@@ -353,7 +354,7 @@ def _record_vocab_lookup(word: str) -> dict:
     if not word:
         return {}
     now = int(time.time() * 1000)
-    with write_txn() as conn:
+    with learning.transaction() as conn:
         conn.execute(
             'INSERT OR IGNORE INTO vocab_reviews '
             '(word, state, added_ts, next_review_ts, last_review_ts, review_count, correct_count) '
@@ -374,7 +375,7 @@ def _record_vocab_review(word: str, correct: bool) -> Optional[dict]:
     """孩子答对/答错一词, 推进 SRS 状态机。返回新状态, 词不存在返 None。"""
     word = word.strip().lower()
     now = int(time.time() * 1000)
-    with write_txn() as conn:
+    with learning.transaction() as conn:
         row = conn.execute('SELECT * FROM vocab_reviews WHERE word = ?', (word,)).fetchone()
         if row is None:
             return None
@@ -513,7 +514,7 @@ def _record_sentence_mastery(book_id: str, chapter_idx: int, sentence_idx: int,
     if mastery not in ('fluent', 'slow', 'attempted'):
         return None
     now = int(time.time() * 1000)
-    with write_txn() as conn:
+    with learning.transaction() as conn:
         row = conn.execute(
             'SELECT mastery, attempts, last_attempt_ts FROM sentence_mastery '
             'WHERE book_id = ? AND chapter_idx = ? AND sentence_idx = ?',
@@ -563,6 +564,10 @@ def _deep_merge(dst: dict, src: dict) -> dict:
 
 
 def register_routes(app):
+    @app.get('/api/learning/state')
+    def learning_state():
+        return jsonify(success=True, epoch=learning.epoch()), 200, {'Cache-Control': 'no-store'}
+
     @app.route('/api/parent/check')
     def parent_check():
         return jsonify({"authenticated": bool(session.get('parent_auth'))})
@@ -628,6 +633,7 @@ def register_routes(app):
         return jsonify({"success": True, "data": _load_parent_data()})
 
     @app.route('/api/parent/data', methods=['POST'])
+    @learning.guarded
     def parent_post_data():
         """孩子端 anon 上报 stats/vocab/settings, 不需要鉴权
         (深合并写入, 不会覆盖整张表 / 不会清掉嵌套 dict 已有的 key)"""
@@ -638,11 +644,25 @@ def register_routes(app):
         payload = request.json or {}
         now = int(time.time() * 1000)
         # 一个事务包住所有 section 的读改写: 两个 worker 同时上报也不会互相丢段
-        with write_txn() as conn:
+        with learning.transaction() as conn:
             for section in ('stats', 'vocabulary', 'settings'):
                 if section in payload and isinstance(payload[section], dict):
                     current = _load_section(section, conn)
-                    _deep_merge(current, payload[section])
+                    patch = payload[section].copy()
+                    if section == 'settings':
+                        patch.pop('child', None)
+                    if section == 'vocabulary' and isinstance(patch.get('newWords'), list):
+                        merged = {}
+                        for item in [*(current.get('newWords') or []), *patch['newWords']]:
+                            if isinstance(item, dict) and isinstance(item.get('word'), str):
+                                key = item['word'].strip().lower()
+                                if key:
+                                    merged[key] = {**merged.get(key, {}), **item, 'word': key}
+                        patch['newWords'] = list(merged.values())
+                        stats = _load_section('stats', conn)
+                        stats['wordsLearned'] = len(merged)
+                        _save_section('stats', stats, conn, now)
+                    _deep_merge(current, patch)
                     _save_section(section, current, conn, now)
         return jsonify({"success": True})
 
@@ -660,8 +680,11 @@ def register_routes(app):
     @app.route('/api/parent/reset', methods=['POST'])
     @require_parent_auth
     def parent_reset():
-        with write_txn() as conn:
-            conn.execute('DELETE FROM parent_section')
+        with learning.transaction() as conn:
+            conn.execute("DELETE FROM parent_section WHERE name IN ('stats','vocabulary')")
+            conn.execute('DELETE FROM kg_mastery')
+            conn.execute('DELETE FROM kg_phoneme_practice')
+            conn.execute('UPDATE learning_state SET epoch=epoch+1 WHERE id=1')
             conn.execute('DELETE FROM vocab_reviews')
             conn.execute('DELETE FROM book_progress')
             conn.execute('DELETE FROM sentence_mastery')
@@ -688,6 +711,7 @@ def register_routes(app):
 
     # === R12: 间隔重复 (SRS) 端点 ===
     @app.route('/api/vocab/lookup', methods=['POST'])
+    @learning.guarded
     def vocab_lookup():
         """anon: 孩子查词时调, 标 lookedWords + 进 SRS learning 桶。"""
         ok, retry = _api_rate_limit_ok(request.remote_addr or 'unknown', 'sync')
@@ -700,6 +724,7 @@ def register_routes(app):
         return jsonify({"success": True, "review": r})
 
     @app.route('/api/vocab/review', methods=['POST'])
+    @learning.guarded
     def vocab_review():
         """anon: 孩子答对一词 (correct=true) 或答错 (correct=false)。"""
         ok, retry = _api_rate_limit_ok(request.remote_addr or 'unknown', 'sync')
@@ -739,6 +764,7 @@ def register_routes(app):
 
     # === R12: 阅读位置 ===
     @app.route('/api/progress', methods=['POST'])
+    @learning.guarded
     def progress_save():
         """anon: 孩子读完一个句子, 存当前位置。
         body: {bookId, chapterIdx, sentenceIdx}"""
@@ -775,6 +801,7 @@ def register_routes(app):
 
     # === R12: 句子熟练度 ===
     @app.route('/api/sentence/mastery', methods=['POST'])
+    @learning.guarded
     def sentence_mastery_save():
         """anon: 孩子读完一句录音后, 服务端/前端判 mastery 上来。
         body: {bookId, chapterIdx, sentenceIdx, mastery}"""

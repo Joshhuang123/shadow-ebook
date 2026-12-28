@@ -1658,7 +1658,7 @@
                 .map(([k, v]) => ({ key: k, correct: v.correct, total: v.total }));
             if (!items.length) return;
             try {
-                const r = await fetch('/api/kg/mastery', {
+                const r = await learningFetch('/api/kg/mastery', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ items })

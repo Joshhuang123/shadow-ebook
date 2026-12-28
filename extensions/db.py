@@ -80,6 +80,12 @@ CREATE TABLE IF NOT EXISTS dict_cache (
 -- 都是 read-modify-write 整个 blob: O(全量) 且并发下 last-write-wins 互相覆盖。
 -- 热数据(每句/每词的写)拆成行级表,小配置(stats/settings/vocabulary)保留
 -- 整段 JSON —— 它们本来就是「深度合并」语义,段内数据量小,不值得行化。
+CREATE TABLE IF NOT EXISTS learning_state (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  epoch INTEGER NOT NULL DEFAULT 0
+);
+INSERT OR IGNORE INTO learning_state (id) VALUES (1);
+
 CREATE TABLE IF NOT EXISTS parent_section (
   name TEXT PRIMARY KEY,         -- stats / settings / vocabulary
   data_json TEXT NOT NULL,

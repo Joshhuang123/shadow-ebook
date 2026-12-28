@@ -207,7 +207,7 @@
         // 录音状态
         let isRecording = false;
         let mediaRecorder = null;
-        let audioChunks = [];
+        let recordingId = 0;
         let currentMode = 'read';  // 'read' 或 'shadow'
 
         // 初始化
@@ -218,6 +218,9 @@
 
         // 显示书籍列表
         function showBookList() {
+            openRequest++;
+            flushProgress();
+            if (isRecording) stopRecording();
             document.getElementById('book-list-page').classList.remove('hidden');
             document.getElementById('reader-page').classList.remove('active');
             loadBookList();
@@ -680,11 +683,14 @@
         }
 
         // 加载书籍
+        let openRequest = 0;
         async function loadBook(bookId) {
+            const request = ++openRequest;
             try {
                 const res = await fetch(`/api/book/${bookId}`);
                 const data = await res.json();
 
+                if (request !== openRequest) return;
                 if (!data.success) {
                     // 以前这里是「if (data.success) {...}」,条件不满足就什么都不做。
                     // 结果是:点「继续读」毫无反应、日志里也干干净净,
@@ -700,6 +706,7 @@
                 {
                     bookData = data.book;
                     currentBookId = bookId;
+                    lastCursor = null;
                     document.getElementById('reader-title').textContent = bookData.book;
 
                     // R9: 渲染顶部"关于此书"卡
@@ -719,7 +726,15 @@
                             shelfProgress = (await r.json()).progress || {};
                         } catch (e) { /* 拉不到就从头读,不影响 */ }
                     }
-                    selectChapter(startChapterFor(bookData));
+                    if (request !== openRequest) return;
+                    const ci = startChapterFor(bookData);
+                    const saved = shelfProgress[bookId];
+                    const count = bookData.chapters[ci]?.sentences?.length || 0;
+                    const offset = saved?.chapter_idx === ci && Number.isInteger(saved.sentence_idx)
+                        ? Math.max(0, Math.min(saved.sentence_idx, count - 1)) : 0;
+                    currentSentenceIndex = (chapterStarts[ci] || 0) + offset;
+                    updateDisplay(!saved);
+                    clearTranslation();
                     showReader();
                     calculateAR();
                 }
@@ -2276,7 +2291,8 @@
             return Math.floor(current / sentencesPerPage) * sentencesPerPage;
         }
 
-        function updateDisplay() {
+        let lastCursor = null;
+        function updateDisplay(persist = true) {
             // 翻页会跨章,当前章必须先按游标重算,章名/目录高亮才对得上
             updateChapterChrome();
             const container = document.getElementById('sentence-display');
@@ -2300,37 +2316,43 @@
             }
             updatePageButtons();
             updateSentenceButtons();
-            scheduleProgressSave();
+            const cursor = currentBookId + ':' + currentSentenceIndex;
+            if (lastCursor !== cursor) {
+                lastCursor = cursor;
+                document.getElementById('score-display').style.display = 'none';
+                document.getElementById('transcription-result').style.display = 'none';
+                hidePronunciationDetail();
+                if (persist) scheduleProgressSave();
+            }
         }
 
         // R22: 上报阅读位置。书架页的「继续读」卡片靠这个数据,
         // 之前只有跟读页在写,主阅读器不写,书架永远显示「未开始」。
         // 翻句很频繁 → debounce,静默失败不打断阅读。
         let _progressSaveTimer = null;
+        let pendingProgress = null;
         function scheduleProgressSave() {
-            if (!currentBookId) return;
+            if (!currentBookId || !sentences.length) return;
             clearTimeout(_progressSaveTimer);
-            _progressSaveTimer = setTimeout(saveProgress, 800);
+            const ci = chapterIndexOf(currentSentenceIndex);
+            const offset = currentSentenceIndex - chapterStarts[ci];
+            pendingProgress = { bookId: currentBookId, chapterIdx: ci, sentenceIdx: offset };
+            shelfProgress[currentBookId] = {chapter_idx: ci, sentence_idx: offset, last_open_ts: Date.now()};
+            _progressSaveTimer = setTimeout(flushProgress, 800);
         }
 
-        async function saveProgress() {
-            if (!currentBookId) return;
-            try {
-                // 游标现在是全书下标,但 /api/progress 的约定一直是
-                // 「第几章 + 该章第几句」,书架的「继续读」卡片也按这个算百分比。
-                // 这里存回章内下标,契约不变,历史进度也读得动。
-                const ci = chapterIndexOf(currentSentenceIndex);
-                await fetch('/api/progress', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        bookId: currentBookId,
-                        chapterIdx: ci,
-                        sentenceIdx: currentSentenceIndex - (chapterStarts[ci] || 0),
-                    }),
-                });
-            } catch (e) { /* 离线时静默 */ }
+        function flushProgress() {
+            clearTimeout(_progressSaveTimer);
+            if (!pendingProgress) return;
+            const snapshot = pendingProgress;
+            pendingProgress = null;
+            return learningFetch('/api/progress', {
+                method: 'POST', keepalive: true,
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(snapshot),
+            }).catch(() => {});
         }
+        window.addEventListener('pagehide', flushProgress);
 
         // 格式化句子
         function formatSentence(sent, index) {
@@ -2477,8 +2499,17 @@
                 return;
             }
 
+            const attempt = {
+                id: ++recordingId, book: currentBookId, index: currentSentenceIndex,
+                sentence: sentences[currentSentenceIndex], request: openRequest, chunks: [],
+            };
             try {
-                audioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                if (!currentAttempt(attempt)) {
+                    stream.getTracks().forEach(t => t.stop());
+                    return;
+                }
+                audioStream = stream;
             } catch (err) {
                 console.error('麦克风错误:', err);
                 setRecordHint(
@@ -2499,11 +2530,11 @@
             }
 
             mediaRecorder = new MediaRecorder(audioStream);
-            audioChunks = [];
+            attempt.mime = mediaRecorder.mimeType;
             mediaRecorder.ondataavailable = (e) => {
-                if (e.data && e.data.size) audioChunks.push(e.data);
+                if (e.data && e.data.size) attempt.chunks.push(e.data);
             };
-            mediaRecorder.onstop = processRecording;
+            mediaRecorder.onstop = () => processRecording(attempt);
             mediaRecorder.start();
 
             isRecording = true;
@@ -2563,26 +2594,34 @@
         }
 
         // 录音结束 → 上传给本地 ASR(faster-whisper),不外传
-        function processRecording() {
+        function currentAttempt(a) {
+            return a.id === recordingId && a.request === openRequest &&
+                a.book === currentBookId && a.index === currentSentenceIndex;
+        }
+
+        function processRecording(attempt) {
+            if (attempt.id !== recordingId) return;
+            const audioChunks = attempt.chunks;
             if (!audioChunks.length) {
                 setRecordHint('没录到声音,再读一次', 'warn');
                 return;
             }
-            const sentence = sentences[currentSentenceIndex];
+            const sentence = attempt.sentence;
             if (!sentence) {
                 setRecordHint('这句没加载出来,翻一页再试', 'warn');
                 return;
             }
-            const blob = new Blob(audioChunks, { type: (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm' });
+            const blob = new Blob(audioChunks, { type: attempt.mime || 'audio/webm' });
             const fd = new FormData();
             fd.append('audio', blob, 'recording.webm');
             fd.append('sentence', sentence);
 
-            setRecordHint('正在分析发音…');
-            fetch('/api/recording/feedback', { method: 'POST', body: fd })
+            setRecordHint(currentAttempt(attempt) ? '正在分析发音…' : '已切换句子，点击麦克风重新跟读');
+            learningFetch('/api/recording/feedback', { method: 'POST', body: fd })
                 .then(async (resp) => {
                     let data = null;
                     try { data = await resp.json(); } catch (e) { /* 不是 JSON */ }
+                    if (!currentAttempt(attempt)) return;
                     if (!resp.ok || !data || !data.success) {
                         const msg = (data && data.error) || ('接口返回 ' + resp.status);
                         setRecordHint('分析失败:' + msg, 'warn');
@@ -2591,6 +2630,7 @@
                     showPronunciationScore(data);
                 })
                 .catch((err) => {
+                    if (!currentAttempt(attempt)) return;
                     console.error('反馈接口失败:', err);
                     setRecordHint('分析失败:' + ((err && err.message) || err), 'warn');
                 });

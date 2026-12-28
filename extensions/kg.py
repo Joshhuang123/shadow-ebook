@@ -611,7 +611,6 @@ def record_mastery(items) -> dict:
             )
             written.append(t)
 
-    db.commit()
     return {'written': written, 'skipped': skipped}
 
 
@@ -782,7 +781,10 @@ def register_routes(app):
                       for k, v in EXAM_SCOPES.items()],
         })
 
+    from extensions import learning
+
     @app.route('/api/kg/mastery', methods=['GET', 'POST'])
+    @learning.guarded
     def kg_mastery():
         """掌握度。
 

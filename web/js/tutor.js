@@ -750,7 +750,7 @@
                 const fd = new FormData();
                 fd.append('audio', blob, 'recording.webm');
                 fd.append('sentence', sentence);
-                const resp = await fetch('/api/recording/feedback', {
+                const resp = await learningFetch('/api/recording/feedback', {
                     method: 'POST',
                     body: fd,
                 });
@@ -1010,7 +1010,7 @@
         async function saveProgress() {
             if (!currentBook) return;
             try {
-                await fetch('/api/progress', {
+                await learningFetch('/api/progress', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -1052,7 +1052,7 @@
             if (!currentBook) return;
             const mastery = calcMastery(originalSec, recordedSec);
             try {
-                await fetch('/api/sentence/mastery', {
+                await learningFetch('/api/sentence/mastery', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -1155,7 +1155,7 @@
         async function answerVocab(correct) {
             const w = reviewQueue[reviewIdx];
             try {
-                const r = await fetch('/api/vocab/review', {
+                const r = await learningFetch('/api/vocab/review', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ word: w.word, correct }),

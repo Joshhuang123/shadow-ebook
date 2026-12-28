@@ -388,7 +388,11 @@ def register_routes(app):
         try:
             from extensions import phonemes as _ph
             alignment = _ph.word_alignment(sentence, transcript)
-            _ph.record_alignment(alignment)
+            from extensions import learning
+            with learning.transaction():
+                if not learning.current():
+                    return learning.stale()
+                _ph.record_alignment(alignment)
             phoneme_tips = _phoneme_tips(alignment)
         except Exception as e:
             logger.warning('音素归因失败(不影响反馈): %s', e)
