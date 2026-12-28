@@ -57,6 +57,9 @@ const sandbox = {
 sandbox.window = sandbox; sandbox.globalThis = sandbox; sandbox.self = sandbox;
 
 vm.createContext(sandbox);
+for (const file of ['reading-position', 'audio-cache', 'reader-import']) {
+  vm.runInContext(fs.readFileSync(path.join(REPO, 'web/js/' + file + '.js'), 'utf8'), sandbox);
+}
 vm.runInContext(fs.readFileSync(path.join(REPO, 'web/js/index.js'), 'utf8'),
                 sandbox, { filename: 'index.js' });
 vm.runInContext('globalThis.__computeDensity = computeDensity;', sandbox);

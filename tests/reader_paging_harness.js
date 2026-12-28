@@ -98,6 +98,9 @@ sandbox.self = sandbox;
 
 const code = fs.readFileSync(path.join(ROOT, 'web/js/index.js'), 'utf8');
 vm.createContext(sandbox);
+for (const file of ['reading-position', 'audio-cache', 'reader-import']) {
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'web/js/' + file + '.js'), 'utf8'), sandbox);
+}
 vm.runInContext(code, sandbox, { filename: 'index.js' });
 
 // 顶层 `let`/`const` 属于脚本词法环境,不会挂到 sandbox 上,

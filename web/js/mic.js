@@ -80,3 +80,59 @@
 
     global.MicGuard = { status: status, describeError: describeError };
 }(window));
+
+// 每张页面同一时间只允许一次采集。回调只引用本次原文、音频块和媒体类型。
+window.ShadowCapture = (() => {
+    let active = null;
+    function release(take) {
+        take.stream?.getTracks().forEach(track => track.stop());
+        take.context?.close().catch(() => {});
+        take.stream = take.context = null;
+    }
+    function stop() {
+        const take = active;
+        if (!take) return;
+        try {
+            if (take.recorder?.state === 'recording') take.recorder.stop();
+        } finally {
+            release(take);
+        }
+    }
+    function cancel() {
+        const take = active;
+        active = null;
+        if (take) {
+            if (take.recorder) take.recorder.onstop = null;
+            release(take);
+        }
+    }
+    async function start(target, valid, finish) {
+        cancel();
+        const take = {target, chunks: []};
+        active = take;
+        try {
+            take.stream = await navigator.mediaDevices.getUserMedia({audio:true, video:false});
+            if (active !== take || !valid(target)) {
+                release(take);
+                return null;
+            }
+            const rec = take.recorder = new MediaRecorder(take.stream);
+            rec.ondataavailable = e => { if (e.data?.size) take.chunks.push(e.data); };
+            rec.onstop = () => {
+                release(take);
+                if (active !== take) return;
+                const blob = new Blob(take.chunks, {type:rec.mimeType || 'audio/webm'});
+                take.chunks = [];
+                finish(target, blob);
+            };
+            rec.start();
+            return take;
+        } catch (e) {
+            release(take);
+            if (active === take) throw e;
+            return null;
+        }
+    }
+    window.addEventListener('pagehide', cancel);
+    return {start, stop, cancel};
+})();

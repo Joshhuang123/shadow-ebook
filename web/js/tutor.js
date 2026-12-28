@@ -173,13 +173,14 @@
         let currentUnit = 0;
         let currentSentence = 0;
         let isRecording = false;
-        let mediaRecorder = null;
-        let audioChunks = [];
+        let exercise = 0;
+
         let practiceComplete = 0;
         let totalPractice = 0;
 
         // 显示书籍选择
         function showBooks() {
+            leaveTake();
             loadTtsMode();   // 每次回到选书页都确认一次语音来源
             document.getElementById('book-selection').classList.remove('hidden');
             document.getElementById('unit-selection').classList.add('hidden');
@@ -305,6 +306,7 @@
 
         // 显示句子
         function showSentence() {
+            leaveTake();
             const sentences = units[currentUnit].sentences;
             if (currentSentence >= sentences.length) {
                 showQuiz();
@@ -488,6 +490,13 @@
             btn.disabled = false;
         }
 
+        function leaveTake() {
+            exercise++;
+            ShadowCapture.cancel();
+            isRecording = false;
+            document.getElementById('audio-visualizer').classList.add('hidden');
+        }
+
         // 开始录音
         async function startRecording() {
             // 第一道门:浏览器给不给麦克风。
@@ -503,46 +512,30 @@
             }
 
             try {
-                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-
-                // 设置声波可视化
-                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-                const analyser = audioContext.createAnalyser();
-                const source = audioContext.createMediaStreamSource(stream);
-                source.connect(analyser);
-                analyser.fftSize = 64;
-                const bufferLength = analyser.frequencyBinCount;
-                const dataArray = new Uint8Array(bufferLength);
-
-                // 显示声波动画
-                const visualizer = document.getElementById('audio-visualizer');
-                const bars = visualizer.querySelectorAll('.audio-bar');
-                visualizer.classList.remove('hidden');
-
-                function drawWave() {
-                    if (!isRecording) return;
-                    requestAnimationFrame(drawWave);
-                    analyser.getByteFrequencyData(dataArray);
-                    const average = dataArray.reduce((a, b) => a + b) / bufferLength;
-                    const height = Math.max(10, (average / 128) * 40);
-                    bars.forEach((bar, i) => {
-                        const value = dataArray[i] || 0;
-                        bar.style.height = Math.max(5, (value / 255) * 40) + 'px';
-                    });
-                }
-                drawWave();
-
-                mediaRecorder = new MediaRecorder(stream);
-                audioChunks = [];
-
-                mediaRecorder.ondataavailable = e => {
-                    audioChunks.push(e.data);
-                };
-                mediaRecorder.onstop = processRecording;
-
-                mediaRecorder.start();
+                const sent = units[currentUnit].sentences[currentSentence];
+                const target = {id: ++exercise, text: typeof sent === 'string' ? sent : sent.text};
+                const take = await ShadowCapture.start(target, t => exercise === t.id, processRecording);
+                if (!take) return;
                 isRecording = true;
-
+                try {
+                    const context = take.context = new (window.AudioContext || window.webkitAudioContext)();
+                    const analyser = context.createAnalyser();
+                    context.createMediaStreamSource(take.stream).connect(analyser);
+                    analyser.fftSize = 64;
+                    const samples = new Uint8Array(analyser.frequencyBinCount);
+                    const visualizer = document.getElementById('audio-visualizer');
+                    const bars = visualizer.querySelectorAll('.audio-bar');
+                    visualizer.classList.remove('hidden');
+                    function drawWave() {
+                        if (!isRecording || target.id !== exercise) return;
+                        analyser.getByteFrequencyData(samples);
+                        bars.forEach((bar, i) => bar.style.height = Math.max(5, (samples[i] || 0) / 255 * 40) + 'px');
+                        requestAnimationFrame(drawWave);
+                    }
+                    drawWave();
+                } catch (err) {
+                    console.warn('波形不可用，继续录音', err);
+                }
                 document.getElementById('record-status').textContent = '🎤 录音中... 请跟读！';
                 document.getElementById('record-status').className = 'record-status record-recording';
                 document.getElementById('btn-record').classList.add('hidden');
@@ -559,8 +552,8 @@
 
         // 停止录音
         function stopRecording() {
-            if (mediaRecorder && isRecording) {
-                mediaRecorder.stop();
+            if (isRecording) {
+                ShadowCapture.stop();
                 isRecording = false;
 
                 // 隐藏声波动画
@@ -771,18 +764,23 @@
         }
 
         // 处理录音
-        function processRecording() {
+        function processRecording(target, blob) {
+            if (exercise !== target.id) return;
+            if (!blob.size) {
+                showSentence();
+                showToast('没录到声音，请重试');
+                return;
+            }
             // 释放上一次录音的 blob URL（防止长时间使用 OOM）
             if (currentAudio) {
                 URL.revokeObjectURL(currentAudio);
             }
 
-            const blob = new Blob(audioChunks, { type: 'audio/webm' });
             const url = URL.createObjectURL(blob);
             currentAudio = url;
 
             // 显示波形对比
-            showWaveformComparison(blob);
+            showWaveformComparison(blob, target);
 
             // 播放录音（先停止其他音频）
             if (currentAudioElement) currentAudioElement.pause();
@@ -798,10 +796,8 @@
             </div>`;
             fbEl.classList.remove('hidden');
 
-            const sent = units[currentUnit].sentences[currentSentence];
-            const sentenceText = typeof sent === 'string' ? sent : sent.text;
-
-            fetchAIFeedback(blob, sentenceText).then(data => {
+            fetchAIFeedback(blob, target.text).then(data => {
+                if (exercise !== target.id) return;
                 if (!data) {
                     // 接口都没通(网络/服务端挂了)→ 只能给通用建议,
                     // 但**不能**说「很棒」—— 我们根本不知道他读得怎么样。
@@ -847,7 +843,7 @@
         }
 
         // 显示波形对比
-        async function showWaveformComparison(recordedBlob) {
+        async function showWaveformComparison(recordedBlob, target) {
             const comparison = document.getElementById('waveform-comparison');
             comparison.classList.remove('hidden');
 
@@ -860,7 +856,9 @@
                     const response = await fetch(originalAudioUrl);
                     const arrayBuffer = await response.arrayBuffer();
                     const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-                    originalAudioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+                    const decoded = await audioContext.decodeAudioData(arrayBuffer).finally(() => audioContext.close());
+                    if (target.id !== exercise) return;
+                    originalAudioBuffer = decoded;
                     drawWaveform(originalCanvas, originalAudioBuffer, '#B86A4E');
 
                     // 预加载原音用于播放
@@ -878,7 +876,9 @@
                 // 波形对比就永远出不来(media-src 放行了 blob:,播放是好的)。
                 const arrayBuffer = await recordedBlob.arrayBuffer();
                 const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-                recordedAudioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+                const decoded = await audioContext.decodeAudioData(arrayBuffer).finally(() => audioContext.close());
+                if (target.id !== exercise) return;
+                recordedAudioBuffer = decoded;
                 drawWaveform(recordedCanvas, recordedAudioBuffer, '#6B8A52');
                 // R12: 上报句子熟练度 (用原音 + 录音时长比例算)
                 const origSec = originalAudioBuffer ? originalAudioBuffer.duration : 0;
@@ -1009,30 +1009,22 @@
         // === R12: 阅读位置 + 句子熟练度 (silent, 不阻塞 UI) ===
         async function saveProgress() {
             if (!currentBook) return;
-            try {
-                await learningFetch('/api/progress', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        bookId: currentBook,
-                        chapterIdx: currentUnit,
-                        sentenceIdx: currentSentence,
-                    }),
-                });
-            } catch (e) { /* 离线时静默 */ }
+            await ReadingPosition.save({bookId: currentBook, chapterIdx: currentUnit, sentenceIdx: currentSentence});
         }
 
         async function loadSavedProgress() {
+            const request = exercise;
             if (!currentBook) return;
             try {
                 const r = await fetch(`/api/progress/${encodeURIComponent(currentBook)}`);
                 const j = await r.json();
+                if (request !== exercise) return;
                 const p = j.progress;
                 // 只跳到同 chapter, sentence 不能越界
                 if (p && p.chapter_idx === currentUnit && p.sentence_idx > 0) {
                     const total = units[currentUnit].sentences.length;
                     if (p.sentence_idx < total) {
-                        currentSentence = p.sentence_idx;
+                        currentSentence = ReadingPosition.offset(p, currentUnit, total);
                         showSentence();
                         showToast(`📍 上次读到这里 (${currentSentence + 1}/${total})`, 2000);
                     }
@@ -1095,6 +1087,7 @@
         }
 
         async function showVocabReview() {
+            leaveTake();
             // 拉取到期复习队列 (上限 20)
             const r = await fetch('/api/vocab/review-queue?limit=20');
             const j = await r.json();
@@ -1193,6 +1186,7 @@
 
         // 显示测验
         function showQuiz() {
+            leaveTake();
             document.getElementById('practice-view').classList.add('hidden');
             document.getElementById('quiz-view').classList.remove('hidden');
             showQuestion();
@@ -1280,6 +1274,7 @@
 
         // 返回单元/章节选择
         function showUnits() {
+            leaveTake();
             if (currentBook === 'mth29') {
                 showMTHChapters();
             } else {
