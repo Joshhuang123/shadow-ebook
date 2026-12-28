@@ -22,15 +22,15 @@
     <link rel="stylesheet" href="/styles/pages/tutor.css">
 </head>
 <body>
-    <nav class="top-nav">
+    <nav class="top-nav learning-nav" aria-label="学习导航">
         <div class="nav-brand">
             <div class="logo"><span class="ico ico-book" aria-hidden="true"></span></div>
             <span>影子电子书</span>
         </div>
         <div class="nav-links">
-            <a href="/" class="nav-link"><span class="ico ico-book" aria-hidden="true"></span>电子书</a>
-            <a href="/tutor" class="nav-link active">跟读学习</a>
-            <a href="/grammar" class="nav-link"><span class="ico ico-quote" aria-hidden="true"></span>语法学习</a>
+            <a href="/" class="nav-link"><span class="ico ico-book" aria-hidden="true"></span>书架</a>
+            <a href="/tutor" class="nav-link active" aria-current="page"><span class="ico ico-mic" aria-hidden="true"></span><span>跟读<span class="nav-detail">学习</span></span></a>
+            <a href="/grammar" class="nav-link"><span class="ico ico-quote" aria-hidden="true"></span><span>语法<span class="nav-detail">学习</span></span></a>
             <a href="/stats" class="nav-link"><span class="ico ico-chart" aria-hidden="true"></span>统计</a>
             <a href="/parent" class="nav-link nav-link-parent"><span class="ico ico-lock" aria-hidden="true"></span>家长</a>
         </div>
@@ -47,18 +47,18 @@
         <div id="book-selection" class="card">
             <h2 class="card-title"><span class="ico ico-books" aria-hidden="true"></span>选择学习内容</h2>
             <div class="unit-list">
-                <div class="unit-item" data-action="selectBook" data-arg="nc2a">
-                    <span class="unit-name"><span class="ico ico-book" aria-hidden="true"></span>新概念英语青少版2A</span>
-                    <span class="unit-count">9个单元 · 语法跟读</span>
-                </div>
-                <div class="unit-item" data-action="selectBook" data-arg="mth29">
+                <button type="button" class="unit-item" data-action="selectBook" data-arg="nc2a">
+                    <span class="unit-name"><span class="ico ico-book" aria-hidden="true"></span>新概念英语青少版 2A</span>
+                    <span class="unit-count">9 个单元 · 语法跟读</span>
+                </button>
+                <button type="button" class="unit-item" data-action="selectBook" data-arg="mth29">
                     <span class="unit-name"><span class="ico ico-tree" aria-hidden="true"></span>Magic Tree House #29<br><small>Christmas in Camelot 圣诞奇案</small></span>
-                    <span class="unit-count">7个章节 · 故事跟读</span>
-                </div>
-                <div class="unit-item" data-action="showVocabReview" id="vocab-review-entry">
+                    <span class="unit-count">7 个章节 · 故事跟读</span>
+                </button>
+                <button type="button" class="unit-item" data-action="showVocabReview" id="vocab-review-entry">
                     <span class="unit-name"><span class="ico ico-repeat" aria-hidden="true"></span>今日复习 <span id="vocab-due-badge">0</span></span>
-                    <span class="unit-count">间隔重复 · 巩固查过的词</span>
-                </div>
+                    <span class="unit-count">巩固到期的生词</span>
+                </button>
             </div>
         </div>
 

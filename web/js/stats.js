@@ -206,10 +206,6 @@
                         <span class="book-rec-level-tag">${Number(book.lexile) || 0}L · ${escapeHtml(diff)} · ${escapeHtml(tag)}</span>
                     </div>`;
                 }).join('');
-            // 高度走 CSSOM:模板里的 style="height:..." 会被 CSP 丢弃,图会全塌成一条线
-            chart.querySelectorAll('[data-h]').forEach(b => {
-                b.style.height = b.dataset.h + 'px';
-            });
         }
 
         function showVocabResult(savedLevel) {
@@ -357,19 +353,28 @@
                 data.push({ date: dateStr, day: dayName, time });
             }
 
-            const maxTime = Math.max(...data.map(d => d.time), 3600); // 最小1小时作为最大值
+            const maxTime = Math.max(...data.map(d => d.time));
+            chart.classList.toggle('is-empty', !maxTime);
+            if (!maxTime) {
+                chart.textContent = '近 7 天还没有记录。读一会儿书，这里就会显示每天的学习时长。';
+                return;
+            }
 
             chart.innerHTML = data.map(d => {
-                const height = d.time > 0 ? Math.max((d.time / maxTime) * 150, 20) : 4;
+                const height = d.time > 0 ? Math.max((d.time / maxTime) * 116, 5) : 0;
                 const isToday = d.date === learningDay(today);
                 return `
                     <div class="bar-item">
-                        <div class="bar-value">${d.time > 0 ? formatTime(d.time) : '-'}</div>
+                        <div class="bar-value">${d.time ? formatTime(d.time) : '—'}</div>
                         <div class="bar${isToday ? ' bar--today' : ''}" data-h="${height}"></div>
-                        <div class="bar-label">${d.day}</div>
+                        <div class="bar-label">${isToday ? '今天' : d.day}</div>
                     </div>
                 `;
             }).join('');
+            // 高度走 CSSOM:模板里的 style="height:..." 会被 CSP 丢弃,图会全塌成一条线
+            chart.querySelectorAll('[data-h]').forEach(b => {
+                b.style.height = b.dataset.h + 'px';
+            });
         }
 
         // 渲染掌握进度

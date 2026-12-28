@@ -96,6 +96,7 @@
         }
 
         async function showDashboard() {
+            el('logout-btn').hidden = false;
             el('loginSection').classList.add('hidden');
             el('dashboardSection').classList.remove('hidden');
             await loadStats();
@@ -107,6 +108,7 @@
                     method: 'POST', credentials: 'same-origin'
                 });
             } catch (e) { /* 即使网络错误也继续清 UI */ }
+            el('logout-btn').hidden = true;
             el('dashboardSection').classList.add('hidden');
             el('loginSection').classList.remove('hidden');
             clearPwdInputs();
@@ -429,7 +431,7 @@
                 chart.classList.add('is-empty');
                 const empty = document.createElement('p');
                 empty.className = 'chart-empty';
-                empty.textContent = '这周还没有学习记录 —— 读一句、跟读一次都会记在这儿';
+                empty.textContent = '近 7 天还没有时长记录，开始阅读或跟读后会显示在这里。';
                 chart.appendChild(empty);
                 return;
             }

@@ -20,6 +20,15 @@
     --primary-fill:        #A55A40;
     --primary-fill-hover:  #8F4A31;
 
+    /* 无插图的书使用低饱和布面色，和图片封面一样不随夜间模式反色。 */
+    --cover-paper: #fff4df;
+    --cover-umber: #934e38;
+    --cover-sage:  #496652;
+    --cover-plum:  #704b60;
+    --cover-teal:  #326462;
+    --cover-ink:   #3c5269;
+    --cover-olive: #686436;
+
     /* ===== 色板·背景 =====
        往「墨水经典」那套(ink + paper)靠:纸不再是接近纯白的 #FAF9F6,
        而是有一点暖灰的米白,和正文墨色形成更明显的层次。

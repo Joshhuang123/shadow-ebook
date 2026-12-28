@@ -188,3 +188,57 @@ def test_old_recording_returning_last_does_not_replace_new_feedback(reader):
     assert reader.text_content('#score-value') == '93'
     assert reader.text_content('#transcription-text') == 'new'
     assert reader.evaluate('JSON.parse(localStorage.shadowStats).sentencesPracticed') == 1
+
+
+def test_book_shelf_and_reading_controls_fit_small_screens(reader):
+    for width in (320, 390, 561, 621, 768, 841, 900, 1000, 1024, 1180, 1280):
+        reader.set_viewport_size({'width': width, 'height': 820})
+        reader.evaluate("document.querySelector('.reader-foot').getAnimations().forEach(a => a.finish())")
+        assert reader.evaluate("""() => {
+            const buttons = [...document.querySelectorAll('.reader-foot button')].map(b => b.getBoundingClientRect());
+            return buttons.every((b,i) => b.left >= 0 && b.right <= innerWidth &&
+                buttons.slice(i+1).every(a => a.left >= b.right || a.right <= b.left ||
+                    a.top >= b.bottom || a.bottom <= b.top));
+        }"""), width
+    books = [{'id': k, 'title': 'The Long Road Home ' + k, 'chapters': 2,
+              'chapter_sentences': [16, 16]} for k in ('demo', 'second', 'third')]
+    reader.route('**/api/books', lambda r: r.fulfill(json={'success': True, 'books': books}))
+    reader.click('.reader-back')
+    reader.wait_for_selector('.shelf-open')
+    for width in (320, 390, 414, 640, 768, 961, 1024):
+        reader.set_viewport_size({'width': width, 'height': 820})
+        assert reader.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+        assert reader.locator('#continue-btn').bounding_box()['width'] >= 100
+        assert reader.locator('#continue-title').bounding_box()['width'] > 120
+        assert reader.locator('.shelf-open').first.bounding_box()['width'] > 115
+    assert reader.locator('.shelf-card-del').count() == 0
+    assert reader.locator('.shelf-open').first.get_attribute('aria-label').startswith('阅读《')
+
+
+def test_phone_navigation_chart_and_parent_pin(reader):
+    base = reader.url
+    reader.set_viewport_size({'width': 320, 'height': 780})
+    for page in ('tutor', 'grammar', 'stats'):
+        reader.goto(base + page)
+        active = reader.locator('nav a[aria-current="page"]')
+        assert active.get_attribute('href') == '/' + page
+        assert active.locator('.ico').is_visible()
+        assert active.bounding_box()['width'] >= 44
+    assert reader.locator('#time-chart.is-empty').is_visible()
+    reader.evaluate("""() => {
+        const d = new Date();
+        const dailyStudyTime = {[learningDay(d)]: 1200};
+        d.setDate(d.getDate() - 1);
+        dailyStudyTime[learningDay(d)] = 300;
+        renderBarChart({dailyStudyTime});
+        allBooks = [{id:'demo', title:'The Garden', lexile:500, chapters:1, sentences:3}];
+        renderBookRecs();
+    }""")
+    bars = reader.locator('#time-chart .bar')
+    assert bars.count() == 7
+    assert bars.last.bounding_box()['height'] > bars.nth(5).bounding_box()['height'] > 0
+    reader.goto(base + 'parent')
+    assert reader.locator('#logout-btn').is_hidden()
+    pin = reader.locator('.pwd-digit')
+    assert len({x.bounding_box()['y'] for x in pin.all()}) == 1
+    assert all(x.get_attribute('inputmode') == 'numeric' for x in pin.all())

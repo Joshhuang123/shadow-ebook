@@ -145,8 +145,6 @@
                 parentAuthed = false;
             }
         }
-        // 页面加载时查一次, login/logout 之后再查
-        refreshParentAuth();
 
         // R24: 侧栏从「常驻第三列」改成抽屉。设计稿底栏只有三个动作
         // (字号 / 朗读 / 更多),六块功能全部收进 ☰ 后面。
@@ -260,6 +258,7 @@
                 const [booksRes, progressRes] = await Promise.all([
                     fetch('/api/books').catch(() => null),
                     fetch('/api/progress').catch(() => null),
+                    refreshParentAuth(),
                 ]);
                 const booksData = booksRes?.ok ? await booksRes.json() : {};
                 const offline = !booksRes || booksRes.status >= 500;
@@ -298,41 +297,13 @@
                 if (shelfHead) shelfHead.hidden = offline;
                 if (shelfHint) shelfHint.hidden = offline;
 
-                // 正在读 = 最近打开过的那本。取一个,其余全部进网格,避免同一本出现两次。
+                // 续读区和下方书架不重复展示同一本书。
                 const currentId = pickContinueBookId(books, progressMap);
-                const rest = books
-                    .filter(b => b.id !== currentId)
+                const rest = books.filter(b => b.id !== currentId)
                     .sort((a, b) => lastOpen(b, progressMap) - lastOpen(a, progressMap));
-
                 renderContinueCard(books.find(b => b.id === currentId), progressMap[currentId]);
-
-                // 只有一本书时它一定在「继续读」卡里,网格就是空的。
-                // 这时别留一个光秃秃的「我的书架 (0)」标题 + 一片空白 ——
-                // 直接把整段收起来,页面就只剩一个焦点。
-                if (rest.length === 0) {
-                    // 只有「继续读」那一本:网格是空的,但标题行要留着,
-                    // 导入入口不能跟着书一起消失。
-                    grid.innerHTML = '';
-                    document.getElementById('shelf-count').textContent = `(${books.length})`;
-                    bindCoverFallbacks(continueCard);
-                    return;
-                }
-
-                shelfTitle.hidden = false;
-                // 计数是**总本数**,不是网格里剩几本 —— 「继续读」那本也在书架上
-                document.getElementById('shelf-count').textContent = `(${books.length})`;
-                grid.innerHTML = rest.map(b => shelfCardHtml(b, progressMap[b.id])).join('');
-
-                // 有书时,导入入口放在网格最后一张卡后面
-                if (parentAuthed) {
-                    grid.insertAdjacentHTML('beforeend', `
-                        <div class="import-card" data-action="shelfImport">
-                            <div class="icon"><span class="ico ico-plus ico--solo" aria-hidden="true"></span></div>
-                            <div class="text">导入新书</div>
-                            <div class="hint">EPUB / PDF / TXT / Word / MOBI</div>
-                        </div>
-                    `);
-                }
+                document.getElementById('shelf-count').textContent = '共 ' + books.length + ' 本';
+                grid.innerHTML = rest.map(b => shelfCardHtml(b, progressMap[b.id], parentAuthed && !offline)).join('');
 
                 bindCoverFallbacks(grid);
                 bindCoverFallbacks(continueCard);
@@ -364,10 +335,15 @@
                 .sort((a, b) => lastOpen(b, progressMap) - lastOpen(a, progressMap))[0]?.id || null;
         }
 
-        // 占位封面:没封面、或封面文件 404 时顶上。跟有封面的卡片同规格(3:4),
-        // 否则同一行卡片高度参差,网格会很难看。
-        function coverFallbackHtml(book) {
-            return `<div class="shelf-card-cover is-empty">${escapeHtml(book.title)}</div>`;
+        // TXT 等转换书使用可缩放书名，EPUB 保留原封面。配色只取决于书名。
+        function titleCover(title = '') {
+            const tone = Array.from(title).reduce((n, ch) => (n * 31 + ch.codePointAt(0)) % 7, 0);
+            return `<div class="title-cover tone-${tone}" aria-hidden="true"><span>${escapeHtml(title)}</span></div>`;
+        }
+
+        function coverContent(book) {
+            if (!book.cover || String(book.source_format || '').startsWith('.')) return titleCover(book.title);
+            return `<img src="${escapeHtml(book.cover)}" alt="${escapeHtml(book.title)}" loading="lazy">`;
         }
 
         // TODO(h-jh): 难度标签。蓝思值分三档,和旧版 getLevelClass 一样的边界。
@@ -406,30 +382,24 @@
             document.getElementById('continue-title').textContent = book.title;
             document.getElementById('continue-author').textContent = book.author || '';
             const cc = document.getElementById('continue-cover');
-            cc.innerHTML = book.cover
-                ? `<img src="${book.cover}" alt="${escapeHtml(book.title)}">`
-                // 必须是 continue-cover,不能复用 coverFallbackHtml 的 shelf-card-cover:
-                // 后者是 width:100% + aspect-ratio:3/4 的网格卡规格,塞进 .continue-card
-                // 这个 flex 容器会撑满整行,把标题和「继续读」按钮挤成竖排一列字。
-                : makeFallback(book.title, 'continue');
-            document.getElementById('continue-fill').style.width = computeProgress(book, p) + '%';
+            cc.innerHTML = coverContent(book);
+            const percent = computeProgress(book, p);
+            document.getElementById('continue-fill').style.width = percent + '%';
             document.getElementById('continue-pos').textContent =
-                `第 ${(p.chapter_idx || 0) + 1} 章 / 共 ${book.chapters} 章`;
+                `第 ${(p.chapter_idx || 0) + 1} 章 · 第 ${(p.sentence_idx || 0) + 1} 句　${percent}%`;
             const btn = document.getElementById('continue-btn');
             btn.dataset.arg = book.id;
         }
 
-        function shelfCardHtml(book, p) {
+        function shelfCardHtml(book, p, canDelete) {
             const [cls, label] = levelTag(book);
             const pct = computeProgress(book, p);
-            const pos = p ? `第 ${(p.chapter_idx || 0) + 1} / 共 ${book.chapters} 章` : '未开始';
-            const cover = book.cover
-                ? `<div class="shelf-card-cover"><img src="${book.cover}" alt="${escapeHtml(book.title)}" loading="lazy"></div>`
-                : coverFallbackHtml(book);
-
+            const pos = p ? `已读 ${pct}%` : `共 ${book.chapters} 章`;
             return `
-                <div class="shelf-card" data-action="loadBook" data-arg="${book.id}">
-                    ${cover}
+                <div class="shelf-card">
+                    <button type="button" class="shelf-open" data-action="loadBook" data-arg="${escapeHtml(book.id)}"
+                            aria-label="阅读《${escapeHtml(book.title)}》"></button>
+                    <div class="shelf-card-cover">${coverContent(book)}</div>
                     <h3 class="shelf-card-title">${escapeHtml(book.title)}</h3>
                     <p class="shelf-card-author">${escapeHtml(book.author || '')}</p>
                     <div class="shelf-card-meta">
@@ -437,9 +407,9 @@
                         <span>${pos}</span>
                     </div>
                     <div class="shelf-card-bar"><div class="shelf-card-fill" data-pct="${pct}"></div></div>
-                    <button class="shelf-card-del" data-action="clickStopDeleteBook"
-                            data-arg="${book.id}" data-arg2="${escapeHtml(book.title)}"
-                            aria-label="删除《${escapeHtml(book.title)}》">×</button>
+                    ${canDelete ? `<button class="shelf-card-del" data-action="clickStopDeleteBook"
+                            data-arg="${escapeHtml(book.id)}" data-arg2="${escapeHtml(book.title)}"
+                            aria-label="删除《${escapeHtml(book.title)}》">×</button>` : ''}
                 </div>
             `;
         }
@@ -448,21 +418,9 @@
         function bindCoverFallbacks(root) {
             root.querySelectorAll('.shelf-card-cover img, .continue-cover img').forEach(img => {
                 img.addEventListener('error', () => {
-                    const box = img.parentElement;
-                    const isContinue = box.classList.contains('continue-cover');
-                    box.outerHTML = makeFallback(img.alt || '这本书', isContinue ? 'continue' : 'shelf');
+                    img.outerHTML = titleCover(img.alt || '这本书');
                 }, { once: true });
             });
-        }
-
-        // 返回 **HTML 字符串**,不是 DOM 元素。
-        // 原来返回元素,结果有一处把它塞进 innerHTML 模板串,
-        // 页面上就出现字面量「[object HTMLDivElement]」——
-        // 以前每本书都有封面,这条路径从没被走到,导入无封面的书才暴露。
-        function makeFallback(title, kind) {
-            const cls = kind === 'continue'
-                ? 'continue-cover is-empty' : 'shelf-card-cover is-empty';
-            return `<div class="${cls}">${escapeHtml(title)}</div>`;
         }
 
         async function updateAllCacheBadges() {
@@ -721,17 +679,17 @@
             const card = document.getElementById('book-info-card');
             card.style.display = 'flex';
 
-            // 封面 (有本地 cover 用本地, 没有显示 fallback 色块)
+            // 侧栏与书架保持相同的书名和封面。
             const coverSlot = document.getElementById('book-info-cover-slot');
-            if (book.cover) {
-                const safeTitle = (book.book || '').replace(/'/g, '&#39;');
-                coverSlot.innerHTML = `<img class="book-info-cover" src="${book.cover}" alt="${(book.book || '').replace(/"/g, '&quot;')}">`;
+            const safeTitle = escapeHtml(book.book);
+            if (!book.cover || String(book.source_format || '').startsWith('.')) {
+                coverSlot.innerHTML = `<div class="book-info-cover">${titleCover(book.book)}</div>`;
+            } else {
+                coverSlot.innerHTML = `<img class="book-info-cover" src="${escapeHtml(book.cover)}" alt="${safeTitle}">`;
                 const img = coverSlot.querySelector('.book-info-cover');
                 if (img) img.addEventListener('error', () => {
-                    img.outerHTML = `<div class="book-info-cover-fallback">${safeTitle}</div>`;
+                    img.outerHTML = `<div class="book-info-cover">${titleCover(book.book)}</div>`;
                 });
-            } else {
-                coverSlot.innerHTML = `<div class="book-info-cover-fallback">${book.book || ''}</div>`;
             }
 
             // 标题
@@ -740,12 +698,13 @@
             // meta 行: 作者 · 出版 · 年份 · 语言 · 标识符
             const meta = document.getElementById('book-info-meta');
             const parts = [];
-            if (book.creator) parts.push(`<span>👤 ${book.creator}</span>`);
-            if (book.publisher) parts.push(`<span><span class="ico ico-books" aria-hidden="true"></span>${book.publisher}</span>`);
-            if (book.year) parts.push(`<span><span class="ico ico-calendar" aria-hidden="true"></span>${book.year}</span>`);
-            if (book.language) parts.push(`<span>🌐 ${book.language}</span>`);
-            if (book.identifier) parts.push(`<span>🆔 ${book.identifier}</span>`);
-            meta.innerHTML = parts.join('') || '<span>无出版信息</span>';
+            if (book.creator) parts.push(`<span>👤 ${escapeHtml(book.creator)}</span>`);
+            if (book.publisher) parts.push(`<span><span class="ico ico-books" aria-hidden="true"></span>${escapeHtml(book.publisher)}</span>`);
+            if (book.year) parts.push(`<span><span class="ico ico-calendar" aria-hidden="true"></span>${escapeHtml(book.year)}</span>`);
+            if (book.language) parts.push(`<span>🌐 ${escapeHtml(book.language)}</span>`);
+            if (book.identifier) parts.push(`<span>🆔 ${escapeHtml(book.identifier)}</span>`);
+            meta.innerHTML = parts.join('');
+            meta.hidden = !parts.length;
 
             // 简介 (有描述才显示)
             const desc = document.getElementById('book-info-description');

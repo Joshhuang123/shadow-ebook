@@ -189,243 +189,6 @@
            按钮会裸露在页面上。所以隐藏逻辑必须放 CSS。 */
         #import-file { display: none; }
 
-        /* --- 继续读:这一页唯一的视觉焦点 --- */
-        .continue-card {
-            display: flex;
-            align-items: center;
-            gap: var(--space-5);
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-xl);
-            padding: var(--space-5);
-            margin-bottom: var(--space-6);
-            box-shadow: var(--shadow-md);
-        }
-
-        .continue-cover {
-            width: 104px;
-            height: 140px;
-            flex-shrink: 0;
-            border-radius: var(--radius-md);
-            overflow: hidden;
-            background: var(--bg-dark);
-            border: 1px solid var(--border);
-        }
-        .continue-cover img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            display: block;
-        }
-        /* .continue-cover.is-empty 的占位样式统一放到本文件下方的
-           「无封面时的占位」一节,和 .shelf-card-cover.is-empty 共用一套。 */
-
-        .continue-body {
-            flex: 1;
-            min-width: 0;
-        }
-
-        .continue-eyebrow {
-            margin: 0 0 var(--space-1);
-            font-size: var(--text-sm);
-            color: var(--color-primary);
-            font-weight: var(--font-semibold);
-        }
-
-        .continue-title {
-            margin: 0;
-            font-size: var(--text-2xl);
-            line-height: var(--text-2xl);
-            font-weight: var(--font-bold);
-            color: var(--text-primary);
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        .continue-author {
-            margin: var(--space-1) 0 var(--space-4);
-            font-size: var(--text-base);
-            color: var(--text-secondary);
-        }
-
-        .continue-progress {
-            display: flex;
-            align-items: center;
-            gap: var(--space-3);
-        }
-
-        .continue-bar {
-            flex: 1;
-            max-width: 320px;
-            height: 10px;
-            border-radius: var(--radius-pill);
-            background: var(--bg-dark);
-            overflow: hidden;
-        }
-
-        .continue-fill {
-            height: 100%;
-            width: 0;
-            border-radius: var(--radius-pill);
-            background: var(--color-primary);
-            transition: width var(--duration-slow) var(--ease-out);
-        }
-
-        .continue-pos {
-            font-size: var(--text-sm);
-            color: var(--text-secondary);
-            font-variant-numeric: tabular-nums;
-            white-space: nowrap;
-        }
-
-        .continue-btn {
-            flex-shrink: 0;
-            min-height: 60px;
-            min-width: 168px;
-            padding: 0 var(--space-5);
-            border: none;
-            border-radius: var(--radius-md);
-            background: var(--primary-fill);
-            color: var(--text-on-primary);
-            font-size: var(--text-lg);
-            font-weight: var(--font-semibold);
-            cursor: pointer;
-                        transform var(--duration-base) var(--ease-out);
-        }
-        .continue-btn:hover { background: var(--primary-fill-hover); }
-        .continue-btn:active { transform: scale(0.97); }
-
-        /* --- 网格:平板 4 列 / 手机最多 2 列 --- */
-        .book-grid {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: var(--space-4);
-            margin-bottom: var(--space-7);
-            align-items: start;
-        }
-
-        @media (max-width: 999px) {
-            .book-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-        }
-        @media (max-width: 639px) {
-            /* 手机竖屏:2 列。再少卡片太大,再多孩子点不准。 */
-            .book-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            .continue-card { flex-wrap: wrap; gap: var(--space-4); }
-            .continue-btn { width: 100%; }
-        }
-
-        .shelf-count {
-            color: var(--text-secondary);
-            font-weight: var(--font-regular);
-        }
-
-        /* --- 书卡 --- */
-        .shelf-card {
-            position: relative;
-            display: flex;
-            flex-direction: column;
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-lg);
-            padding: var(--space-3);
-            cursor: pointer;
-            min-height: 48px;
-                        border-color var(--duration-base) var(--ease-out);
-        }
-        .shelf-card:hover {
-            border-color: var(--color-primary);
-            transform: translateY(-2px);
-        }
-        .shelf-card:active { transform: translateY(0); }
-
-        .shelf-card-cover {
-            position: relative;
-            width: 100%;
-            aspect-ratio: 3 / 4;
-            border-radius: var(--radius-md);
-            overflow: hidden;
-            background: var(--bg-dark);
-            margin-bottom: var(--space-3);
-        }
-        .shelf-card-cover img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            display: block;
-            /* 封面图不反色 —— 反色人物会失真 */
-        }
-        /* 无封面时的占位(设计稿 bs_D):暖米色底 + 线性书本图标,安静不抢注意力。
-           原实现是 primary→accent 高饱和渐变配白字,既违反 DESIGN.md 的
-           「低饱和 / 装饰不抢焦点」,也和 bs_A 真实封面卡片的观感对不上。
-           书名对屏幕阅读器仍可见(visually-hidden),视觉上交给图标。 */
-        .shelf-card-cover.is-empty,
-        .continue-cover.is-empty {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: var(--bg-dark);
-            border: 1px dashed var(--border);
-            color: var(--text-disabled);
-        }
-        .shelf-card-cover.is-empty::before,
-        .continue-cover.is-empty::before {
-            content: '';
-            width: 34%;
-            max-width: 72px;
-            min-width: 28px;
-            aspect-ratio: 3 / 4;
-            background: currentColor;
-            /* 线性书本剪影:实心矩形挖出书页与书脊 */
-            -webkit-mask: var(--cover-icon-mask) center / contain no-repeat;
-            mask: var(--cover-icon-mask) center / contain no-repeat;
-            opacity: 0.42;
-        }
-        /* 书名在卡片下方已有一份,这里只留给读屏,不重复占视觉 */
-        .shelf-card-cover.is-empty,
-        .continue-cover.is-empty {
-            font-size: var(--text-xs);
-        }
-        .shelf-card-cover.is-empty > *,
-        .continue-cover.is-empty > * { display: none; }
-        .shelf-card-cover.is-empty:not(:empty),
-        .continue-cover.is-empty:not(:empty) { color: transparent; }
-
-        /* 图标剪影(书本),内联 SVG,只作形状用不需要 aria */
-        :root {
-            --cover-icon-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 32'%3E%3Cpath fill='%23000' d='M2 2h9c1.1 0 2 .9 2 2v26a2 2 0 0 0-2-2H2V2zm20 0h-7v28a2 2 0 0 1 2-2h5V2z'/%3E%3C/svg%3E");
-        }
-
-        .shelf-card-title {
-            font-size: var(--text-base);
-            font-weight: var(--font-semibold);
-            color: var(--text-primary);
-            line-height: 1.35;
-            margin: 0 0 var(--space-1);
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-        }
-
-        .shelf-card-author {
-            font-size: var(--text-sm);
-            color: var(--text-secondary);
-            margin: 0 0 var(--space-2);
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        .shelf-card-meta {
-            display: flex;
-            align-items: center;
-            gap: var(--space-2);
-            font-size: var(--text-sm);
-            color: var(--text-secondary);
-            font-variant-numeric: tabular-nums;
-        }
-
         .level-tag {
             display: inline-block;
             padding: 2px var(--space-2);
@@ -438,39 +201,6 @@
         .level-tag.intermediate { background: var(--tint-accent);    color: var(--color-accent); }
         .level-tag.advanced     { background: var(--tint-primary);   color: var(--color-primary); }
         .level-tag.unknown      { background: var(--bg-dark);        color: var(--text-secondary); }
-
-        .shelf-card-bar {
-            height: 6px;
-            border-radius: var(--radius-pill);
-            background: var(--bg-dark);
-            overflow: hidden;
-            margin-top: var(--space-2);
-        }
-        .shelf-card-fill {
-            height: 100%;
-            width: 0;
-            border-radius: var(--radius-pill);
-            background: var(--color-primary);
-        }
-
-        /* 删除按钮:平时藏起来,hover/focus 才出现。但命中区仍 ≥48px。 */
-        .shelf-card-del {
-            position: absolute;
-            top: var(--space-2);
-            right: var(--space-2);
-            width: 48px;
-            height: 48px;
-            border: none;
-            border-radius: var(--radius-pill);
-            background: var(--bg-card);
-            color: var(--text-secondary);
-            font-size: var(--text-lg);
-            cursor: pointer;
-            opacity: 0;
-            transition: opacity var(--duration-base) var(--ease-out);
-        }
-        .shelf-card-del:focus-visible { opacity: 1; }
-        .shelf-card-del:hover { color: var(--danger); }
 
         /* --- 空状态 --- */
         .shelf-empty {
@@ -1666,7 +1396,7 @@
             /* 书页模式下的一句话可能就是一整段。左侧色条只会在第一行
                露一截(内联盒跨行时阴影不会重复画),底色又会把整段
                刷成一块荧光 —— 两种标记都撤掉,只留极淡的底色。 */
-            background: var(--tint-active);
+            background: var(--tint-primary);
             box-shadow: none;
             border-radius: 3px;
         }
@@ -1796,9 +1526,6 @@
                「读一句」是主操作档,「连续朗读」是次级,挨着它放,
                拇指一次移动就到,不用瞄准。 --- */
         .read-cluster {
-            position: absolute;
-            left: 50%;
-            transform: translateX(-50%);
             display: flex;
             align-items: stretch;
             gap: var(--space-2);
@@ -2203,9 +1930,10 @@
         }
         /* 「上一句/下一句」的字样是**主操作**,不能只留个箭头 ——
            箭头分不清是翻句还是翻屏(页级翻页已经挪到侧栏了)。
-           一直留到手机竖屏(≤560px)才收,那时底栏本来就改成了两行网格。 */
-        @media (max-width: 560px) {
+           一直留到窄屏(≤620px)才收,那时底栏本来就改成了两行网格。 */
+        @media (max-width: 620px) {
             .page-btn-text { display: none; }
+            .page-btn { min-width: 48px; justify-content: center; }
         }
         @media (max-width: 760px) {
             .read-alone { padding: 0 14px; }
@@ -2214,7 +1942,7 @@
         }
         /* 手机竖屏:中间那一块和两边实在挤不到一行了,
            朗读键单独占一整行 —— 它是主操作,不能被挤没。 */
-        @media (max-width: 560px) {
+        @media (max-width: 620px) {
             .reader-foot {
                 display: grid;
                 grid-template-columns: 1fr auto;
@@ -2226,12 +1954,20 @@
             .reader-foot-left { grid-area: left; }
             .reader-foot-right { grid-area: right; }
             .read-cluster {
-                position: static;
-                transform: none;
                 grid-area: cluster;
                 justify-content: center;
             }
             .read-aloud { flex: 1; max-width: 280px; }
+        }
+
+        /* 横屏平板展开侧栏时，按正文可用宽度收紧底栏，避免按钮重叠。 */
+        @media (min-width: 621px) and (max-width: 840px),
+               (min-width: 1000px) and (max-width: 1170px) {
+            .reader-foot { padding-left: var(--space-4); }
+            .reader-foot-left { gap: var(--space-2); }
+            .read-alone { padding-inline: 12px; }
+            .read-alone-text { display: none; }
+            .read-aloud { min-width: 118px; padding-inline: 14px; }
         }
 
         /* 缩小/放大字号两个按钮原本都只写一个「A」,只靠字号大小区分 ——
@@ -2261,8 +1997,8 @@
            ============================================================ */
 
         .book-list-page {
-            background-image: var(--paper-grain);
-            background-attachment: fixed;
+            max-width: 1080px;
+            margin-inline: auto;
         }
 
         /* ---- 分区标题:小标签 + 发丝线,像书里的扉页 ---- */
@@ -2293,13 +2029,27 @@
         /* ---- 书格:封面在上,文字在下 ---- */
         .book-grid {
             display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 30px 26px;
+            grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+            gap: 32px 24px;
             margin-bottom: var(--space-7);
             align-items: start;
         }
 
+        .shelf-open {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            background: transparent;
+            border: none;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+        }
+        .shelf-open:focus-visible {
+            outline: 3px solid var(--color-primary);
+            outline-offset: 5px;
+        }
         .shelf-card {
+            min-width: 0;
             position: relative;
             cursor: pointer;
             transition: transform 260ms var(--ease-out);
@@ -2309,6 +2059,7 @@
 
         /* 封面:书的投影,比卡片投影更硬 —— 立体的东西影子才硬 */
         .shelf-card-cover {
+            position: relative;
             width: 100%;
             aspect-ratio: 3 / 4;
             border-radius: 3px 8px 8px 3px;   /* 书脊在左 */
@@ -2322,12 +2073,63 @@
         .shelf-card:hover .shelf-card-cover { box-shadow: var(--shadow-book-hover); }
         .shelf-card-cover img { width: 100%; height: 100%; object-fit: cover; }
 
+        /* 电子书的文字封面。书脊、边框和字号随封面宽度缩放。 */
+        .shelf-card-cover, .continue-cover, div.book-info-cover { container-type: inline-size; }
+        div.book-info-cover { overflow: hidden; }
+        .book-info-cover .title-cover { font-size: 11.5cqi; }
+        .title-cover {
+            position: relative;
+            height: 100%;
+            display: grid;
+            place-items: center;
+            padding: 10% 10% 10% 14%;
+            background: linear-gradient(90deg, #0003, #fff2 3%, #0002 6%, transparent 9%),
+                        var(--paper-grain), var(--cloth);
+            color: var(--cover-paper);
+            font: 600 clamp(13px, 11.5cqi, 26px)/1.18 var(--font-display-bold);
+            text-align: center;
+            text-wrap: balance;
+        }
+        .title-cover::before {
+            content: '';
+            position: absolute;
+            inset: 6% 7% 6% 11%;
+            border: 1px solid currentColor;
+            opacity: .52;
+        }
+        .title-cover::after {
+            content: '';
+            position: absolute;
+            bottom: 14%;
+            left: 50%;
+            width: 4%;
+            aspect-ratio: 1;
+            background: currentColor;
+            transform: rotate(45deg);
+        }
+        .title-cover span {
+            display: -webkit-box;
+            -webkit-line-clamp: 5;
+            -webkit-box-orient: vertical;
+            overflow-wrap: anywhere;
+            overflow: hidden;
+        }
+        .tone-0 { --cloth: var(--cover-umber); }
+        .tone-1 { --cloth: var(--cover-sage); }
+        .tone-2 { --cloth: var(--cover-plum); }
+        .tone-3 { --cloth: var(--cover-teal); }
+        .tone-4 { --cloth: var(--cover-umber); }
+        .tone-5 { --cloth: var(--cover-ink); }
+        .tone-6 { --cloth: var(--cover-olive); }
+
         .shelf-card-title {
             font-family: var(--font-display-bold);
             font-size: 15.5px;
             font-weight: 600;
             line-height: 1.35;
             color: var(--text-primary);
+            overflow-wrap: anywhere;
+            min-height: 2.7em;
             margin: 12px 0 3px;
             /* 书名最多两行,多了会把架子挤歪 */
             display: -webkit-box;
@@ -2347,7 +2149,9 @@
             display: flex;
             align-items: center;
             gap: 8px;
-            font-size: 11.5px;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            font-size: var(--text-xs);
             color: var(--text-secondary);
             margin-bottom: 8px;
         }
@@ -2365,6 +2169,8 @@
             transition: width 400ms var(--ease-out);
         }
         .shelf-card-del {
+            z-index: 2;
+            cursor: pointer;
             position: absolute;
             top: -7px;
             right: -7px;
@@ -2382,7 +2188,10 @@
             opacity: 0;
             transition: opacity 200ms var(--ease-out);
         }
-        .shelf-card:hover .shelf-card-del { opacity: 1; }
+        .shelf-card:is(:hover, :focus-within) .shelf-card-del { opacity: 1; }
+        @media (hover: none) {
+            .shelf-card-del { opacity: 1; }
+        }
 
         /* ============================================================
            「继续读」:整页唯一的焦点,按「摊开的一本书」来做
@@ -2409,8 +2218,7 @@
             border-radius: 0;
             padding: 30px 0;
             margin-bottom: 38px;
-            max-width: 1000px;
-            margin-inline: auto;
+            width: 100%;
             box-shadow: none;
             position: relative;
         }
@@ -2445,15 +2253,16 @@
 
         .continue-eyebrow {
             margin: 0 0 6px;
-            font-size: 11px;
+            font-size: var(--text-sm);
             font-weight: 600;
-            letter-spacing: 0.22em;
+            letter-spacing: 0.1em;
             text-transform: uppercase;
             color: var(--color-primary);
         }
         .continue-title {
             font-family: var(--font-display-bold);
-            font-size: 32px;
+            font-size: clamp(24px, 3vw, 36px);
+            overflow-wrap: anywhere;
             line-height: 1.18;
             font-weight: 600;
             color: var(--text-primary);
@@ -2473,6 +2282,7 @@
         /* 进度线铺满整列,不再只占一小段 ——
            短进度线悬在中间像没画完,铺满才是「这一行的进度」。 */
         .continue-bar {
+            max-width: 300px;
             flex: 1;
             height: 2px;
             background: var(--rule);
@@ -2497,6 +2307,7 @@
             align-items: center;
             gap: 9px;
             min-height: 52px;
+            justify-content: center;
             padding: 0 26px;
             background: var(--primary-fill);
             color: var(--text-on-primary);
@@ -2526,7 +2337,7 @@
             flex-direction: column;
             justify-content: center;
         }
-        .book-list-page:has(#book-grid:empty) .continue-card { margin-bottom: 0; }
+        .book-list-page:has(#book-grid:empty) .continue-card { margin-bottom: var(--space-5); }
 
         /* ============================================================
            导入新书:常驻入口 + 批量进度 + 家长验证
@@ -2538,7 +2349,7 @@
 
         .shelf-head {
             display: flex;
-            align-items: baseline;
+            align-items: center;
             justify-content: space-between;
             gap: var(--space-4);
             margin: 0 0 8px;
@@ -2572,8 +2383,7 @@
         .shelf-hint {
             margin: 0 0 26px;
             font-size: 13px;
-            font-weight: 300;
-            color: var(--text-disabled);
+            color: var(--text-secondary);
         }
 
         /* 导入进度:每本书一行,成功/失败都写清楚。
@@ -2648,6 +2458,50 @@
             display: flex;
             align-items: center;
             gap: var(--space-2);
+        }
+
+        .level-tag:is(.beginner, .intermediate, .advanced) { color: var(--text-secondary); }
+        .continue-cover img, .shelf-card-cover img { display: block; }
+        .continue-eyebrow .ico { margin-right: 6px; }
+        .continue-author { overflow-wrap: anywhere; }
+        .continue-pos { font-variant-numeric: tabular-nums; }
+        .continue-bar, .shelf-card-bar { height: 4px; }
+        .shelf-empty-art { color: var(--primary-fill); }
+        .shelf-empty-title { font-family: var(--font-display-bold); }
+        .shelf-empty-sub { line-height: 1.7; text-wrap: balance; }
+
+        @media (max-width: 760px) {
+            .continue-card {
+                grid-template-columns: clamp(94px, 28vw, 148px) minmax(0, 1fr);
+                gap: 14px 20px;
+                padding-block: 22px;
+                margin-bottom: 24px;
+            }
+            .continue-card::before { display: none; }
+            .continue-cover { grid-row: span 2; width: 100%; height: auto; aspect-ratio: 3/4; }
+            .continue-progress { display: grid; gap: 8px; }
+            .continue-bar { max-width: none; }
+            .continue-title { font-size: clamp(21px, 5.4vw, 28px); }
+            .continue-author { margin-bottom: 12px; }
+            .continue-btn { min-height: 48px; justify-self: start; }
+        }
+        @media (max-width: 580px) {
+            .book-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 18px; }
+            .continue-card { gap: 16px; }
+            .continue-cover { grid-row: auto; }
+            .continue-btn { grid-column: 1 / -1; width: 100%; }
+            .continue-title {
+                display: -webkit-box;
+                -webkit-line-clamp: 3;
+                -webkit-box-orient: vertical;
+                overflow: hidden;
+            }
+            .shelf-head { flex-wrap: wrap; gap: 12px; }
+            .shelf-import-group { flex: 1 0 100%; }
+            .shelf-import-btn { flex: 1; min-height: 48px; justify-content: center; padding-inline: 6px; }
+            .shelf-hint { margin-bottom: 20px; line-height: 1.6; }
+            .shelf-card-title { font-size: var(--text-base); }
+            .continue-pos { white-space: normal; }
         }
 
         /* 目录预览弹窗 */

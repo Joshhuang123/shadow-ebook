@@ -612,22 +612,40 @@ body .top-nav .voice-picker::after {
    iPad 横屏(1180)和竖屏(820)都放得下,但手机宽度放不下:
    实测 500px 视口下导航要 733px,直接溢出。
    策略:先收音色选择(家长页还有),再把栏目收成纯图标。 */
-@media (max-width: 900px) {
-    body .top-nav .voice-picker { display: none; }
+/* 学习页的工具靠右成组，窄屏保留导航文字和当前页标记。 */
+body .learning-nav { gap: var(--space-2); }
+body .learning-nav .nav-links { margin-inline: auto; }
+body .learning-nav :is(.theme-btn, .kid-mode-toggle) { margin: 0; flex: none; }
+body .learning-nav .nav-link { white-space: nowrap; }
+body .learning-nav .nav-link.active::after { bottom: -10px; }
+@media (max-width: 960px) {
+    body .learning-nav .voice-picker { display: none; }
 }
-@media (max-width: 720px) {
-    /* 品牌文字收起,只留方块印记 */
-    body .top-nav .nav-brand > span { display: none; }
-    body .top-nav .nav-brand::after { display: none; }
-    /* 栏目收成图标:字距 0 让文字不占位,图标用固定 px 尺寸 */
-    body .top-nav .nav-link {
-        font-size: 0;
-        /* 21px 图标 + 左右 12px 内边距 = 45px 宽,过 44 的下限 */
-        padding: 0 12px;
-        gap: 0;
+@media (max-width: 840px) {
+    body .learning-nav { padding-inline: 12px; }
+    body .learning-nav .nav-brand > span,
+    body .learning-nav .nav-brand::after { display: none; }
+    body .learning-nav .nav-links { gap: 0; }
+    body .learning-nav .nav-link { padding-inline: 10px; }
+}
+@media (max-width: 660px) {
+    body .learning-nav { padding-inline: 8px; gap: 4px; }
+    body .learning-nav .nav-links { flex: 1; justify-content: space-evenly; }
+    body .learning-nav .nav-detail { display: none; }
+    body .learning-nav .nav-link {
+        flex-direction: column;
+        justify-content: center;
+        min-width: 48px;
+        padding: 0 4px;
+        gap: 4px;
+        font-size: var(--text-xs);
+        line-height: 1.2;
     }
-    body .top-nav .nav-link .ico { width: 21px; height: 21px; }
-    body .top-nav .nav-link.active::after { left: 8px; right: 8px; }
+    body .learning-nav .nav-link .ico { width: 19px; height: 19px; margin: 0; }
+    body .learning-nav .nav-link.active::after { left: 8px; right: 8px; }
+}
+@media (max-width: 400px) {
+    body .learning-nav .nav-brand { display: none; }
 }
 /* 品牌永远不参与压缩 —— 挤成 0 宽比换行更难看 */
 body .top-nav .nav-brand { flex-shrink: 0; }

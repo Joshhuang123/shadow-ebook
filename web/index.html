@@ -26,14 +26,14 @@
 </head>
 <body>
     <!-- 顶部导航 -->
-    <nav class="top-nav">
+    <nav class="top-nav learning-nav" aria-label="学习导航">
         <div class="nav-brand">
             <div class="logo"><span class="ico ico-book" aria-hidden="true"></span></div>
             <span>影子电子书</span>
         </div>
         <div class="nav-links">
-            <a href="/tutor" class="nav-link"><span class="ico ico-mic" aria-hidden="true"></span>跟读学习</a>
-            <a href="/grammar" class="nav-link"><span class="ico ico-quote" aria-hidden="true"></span>语法学习</a>
+            <a href="/tutor" class="nav-link"><span class="ico ico-mic" aria-hidden="true"></span><span>跟读<span class="nav-detail">学习</span></span></a>
+            <a href="/grammar" class="nav-link"><span class="ico ico-quote" aria-hidden="true"></span><span>语法<span class="nav-detail">学习</span></span></a>
             <a href="/stats" class="nav-link"><span class="ico ico-chart" aria-hidden="true"></span>统计</a>
             <a href="/parent" class="nav-link nav-link-parent"><span class="ico ico-lock" aria-hidden="true"></span>家长</a>
             <span class="voice-picker">
@@ -59,7 +59,7 @@
             <section class="continue-card" id="continue-card" hidden>
                 <div class="continue-cover" id="continue-cover"></div>
                 <div class="continue-body">
-                    <p class="continue-eyebrow">继续读</p>
+                    <p class="continue-eyebrow"><span class="ico ico-book" aria-hidden="true"></span>正在读</p>
                     <h2 class="continue-title" id="continue-title"></h2>
                     <p class="continue-author" id="continue-author"></p>
                     <div class="continue-progress">
@@ -67,7 +67,7 @@
                         <span class="continue-pos" id="continue-pos"></span>
                     </div>
                 </div>
-                <button class="continue-btn" data-action="loadBook" data-arg="" id="continue-btn"><span class="ico ico-arrow-right-wide" aria-hidden="true"></span>继续读</button>
+                <button class="continue-btn" data-action="loadBook" data-arg="" id="continue-btn">继续读<span class="ico ico-arrow-right-wide" aria-hidden="true"></span></button>
             </section>
 
             <!-- 空状态:一本书都没有时才出现 -->
@@ -95,7 +95,7 @@
                 </div>
             </div>
             <p class="shelf-hint" id="shelf-hint" hidden>
-                支持 EPUB / PDF / TXT / Word / MOBI —— 导入后自动转成可以逐句读的书,一次可以选多本
+                支持 EPUB、PDF、TXT、Word 和 MOBI，可一次导入多本
             </p>
 
             <!-- 导入进度:每本书一行,成功失败都写清楚。
@@ -217,7 +217,7 @@
                         <span class="read-aloud-icon" id="play-icon"><span class="ico ico-speaker" aria-hidden="true"></span></span>
                         <span class="read-aloud-text">读一句</span>
                     </button>
-                    <button class="read-alone" data-action="toggleReadAlone" aria-pressed="false"
+                    <button class="read-alone" aria-label="连续朗读" data-action="toggleReadAlone" aria-pressed="false"
                             title="打开后自己往下读,不用一句一句按">
                         <span class="read-alone-icon"><span class="ico ico-repeat" aria-hidden="true"></span></span>
                         <span class="read-alone-text">连续朗读</span>

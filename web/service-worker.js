@@ -4,7 +4,7 @@
 // v19:不只是发版 —— 有浏览器 profile 的缓存里存进了**写坏的文件**
 // (改到一半时被缓存下来),结果是整页白屏、DOM 还在但一个字都不画。
 // 换名 = 一次性把这些坏缓存整体丢掉,不用去教用户怎么清缓存。
-const CACHE_NAME = 'shadow-ebook-v20';
+const CACHE_NAME = 'shadow-ebook-v21';
 // R11: 字体从 install 预缓存里拿掉 (5 个 ttf ~ 1-2MB, 用户没开过页面也要下)
 // 改成 runtime cache, 第一次访问页面时才按需缓存
 const STATIC_ASSETS = [

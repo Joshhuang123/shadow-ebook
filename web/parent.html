@@ -25,14 +25,14 @@
     <link rel="stylesheet" href="/styles/pages/parent.css">
 </head>
 <body>
-    <nav class="top-nav">
+    <nav class="top-nav parent-nav" aria-label="家长导航">
         <div class="nav-brand">
             <span class="lock-icon"><span class="ico ico-lock" aria-hidden="true"></span></span>
-            <span>家长监控</span>
+            <span>家长中心</span>
         </div>
         <div class="nav-right">
             <a class="btn btn-secondary nav-ebook-link" href="/ebook"><span class="ico ico-book" aria-hidden="true"></span>去看书</a>
-            <button class="btn btn-secondary" data-action="logout">退出</button>
+            <button class="btn btn-secondary" id="logout-btn" data-action="logout" hidden>退出</button>
         </div>
     </nav>
 
@@ -47,14 +47,14 @@
             <header class="page-head">
                 <p class="page-head-eyebrow"><span class="ico ico-lock" aria-hidden="true"></span>家长</p>
                 <h1 class="page-head-title">家长模式</h1>
-                <p class="page-head-sub">请输入密码以查看学习报告</p>
+                <p class="page-head-sub">输入 4 位家长密码，查看学习报告和设置</p>
             </header>
 
             <div class="password-input">
-                <input type="password" class="pwd-digit" maxlength="1" id="pwd1" autofocus>
-                <input type="password" class="pwd-digit" maxlength="1" id="pwd2">
-                <input type="password" class="pwd-digit" maxlength="1" id="pwd3">
-                <input type="password" class="pwd-digit" maxlength="1" id="pwd4">
+                <input type="password" class="pwd-digit" maxlength="1" id="pwd1" inputmode="numeric" aria-label="密码第 1 位" autofocus>
+                <input type="password" class="pwd-digit" maxlength="1" id="pwd2" inputmode="numeric" aria-label="密码第 2 位">
+                <input type="password" class="pwd-digit" maxlength="1" id="pwd3" inputmode="numeric" aria-label="密码第 3 位">
+                <input type="password" class="pwd-digit" maxlength="1" id="pwd4" inputmode="numeric" aria-label="密码第 4 位">
             </div>
             
             <p id="pwdError" class="pwd-error">密码错误，请重试</p>
@@ -103,7 +103,7 @@
 
             <!-- Weekly Activity Chart -->
             <div class="card">
-                <div class="card-title"><span class="ico ico-trend" aria-hidden="true"></span>本周学习时长</div>
+                <div class="card-title"><span class="ico ico-trend" aria-hidden="true"></span>近 7 天学习时长</div>
                 <div class="activity-chart" id="weeklyChart">
                     <!-- 动态生成 -->
                 </div>

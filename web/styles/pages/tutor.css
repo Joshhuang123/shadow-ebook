@@ -118,6 +118,62 @@
         .unit-name small { font-weight: 400; color: var(--text-secondary); }
         .unit-count { color: var(--text-secondary); font-size: 0.9em; white-space: nowrap; }
 
+        #book-selection .unit-item {
+            width: 100%;
+            text-align: left;
+            color: inherit;
+            font: inherit;
+            padding-block: var(--space-5);
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto auto;
+        }
+        #book-selection .unit-item::after {
+            content: '';
+            width: 8px;
+            height: 8px;
+            border-top: 2px solid var(--border-strong);
+            border-right: 2px solid var(--border-strong);
+            transform: rotate(45deg);
+        }
+        #book-selection .unit-name {
+            position: relative;
+            padding-left: 58px;
+            line-height: 1.55;
+        }
+        #book-selection .unit-name .ico {
+            position: absolute;
+            top: 50%;
+            left: 0;
+            transform: translateY(-50%);
+            margin: 0;
+            width: 23px;
+            height: 23px;
+        }
+        #book-selection .unit-name::before {
+            content: '';
+            position: absolute;
+            left: -10px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 43px;
+            height: 43px;
+            border-radius: var(--radius-lg);
+            background: var(--tint-primary);
+        }
+        #book-selection .unit-item:nth-child(2) .unit-name::before { background: var(--tint-secondary); }
+        #book-selection .unit-item:nth-child(2) .ico { color: var(--color-secondary); }
+        @media (max-width: 680px) {
+            #book-selection .unit-item {
+                grid-template-columns: minmax(0, 1fr) auto;
+                gap: 4px 8px;
+                padding-inline: 12px;
+            }
+            #book-selection .unit-item::after { grid-area: 1 / 2 / 3; }
+            #book-selection .unit-count { padding-left: 44px; white-space: normal; }
+            #book-selection .unit-name { padding-left: 44px; }
+            #book-selection .unit-name::before, #book-selection .unit-name .ico { top: 22px; }
+        }
+
         /* 跟读界面 */
         .sentence-display {
             background: linear-gradient(135deg, #B86A4E 0%, #B86F4D 100%);

@@ -78,7 +78,7 @@ async function submitImportPin() {
         if (j.success) {
             const cb = pendingImportFiles;
             closeImportPin();
-            parentAuthed = true;      // 网格里的「导入新书」卡这时才出现
+            parentAuthed = true;
             if (cb) cb();
         } else {
             if (err) {

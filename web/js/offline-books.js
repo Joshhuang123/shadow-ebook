@@ -44,7 +44,8 @@ window.OfflineBooks = (() => {
             const r = await cache.match(request);
             if (!r) continue;
             const {book} = await r.json();
-            books.push({id:book.id, title:book.book, author:book.author, lexile:book.lexile,
+            books.push({id:book.id, title:book.book, author:book.creator || book.author, lexile:book.lexile,
+                source_format:book.source_format,
                 chapters:book.chapters.length, chapter_sentences:book.chapters.map(c => c.sentences.length)});
         }
         return books;

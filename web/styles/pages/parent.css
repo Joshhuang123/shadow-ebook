@@ -576,11 +576,26 @@
             border-color: var(--color-primary);
         }
 
+        #logout-btn[hidden] { display: none; }
+        .password-input .pwd-digit:focus-visible { box-shadow: 0 0 0 4px var(--tint-primary); }
+
         /* Responsive */
         @media (max-width: 600px) {
-            .password-input {
-                flex-direction: column;
-                align-items: center;
+            body .parent-nav { padding-inline: 14px; }
+            body .parent-nav .nav-brand { gap: 6px; font-size: var(--text-base); }
+            .parent-nav .btn { padding: 0 12px; min-height: 48px; }
+            .parent-nav .nav-ebook-link { margin: 0; }
+            .login-section .password-input {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 60px));
+                gap: 10px;
+            }
+            .password-input .pwd-digit {
+                width: 100%;
+                min-width: 0;
+                padding: 0;
+                height: auto;
+                aspect-ratio: 1;
             }
             
             .stats-grid {

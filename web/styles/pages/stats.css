@@ -242,6 +242,19 @@
             gap: 12px;
         }
 
+        .bar-chart.is-empty {
+            height: auto;
+            padding-block: var(--space-4);
+            justify-content: start;
+            color: var(--text-secondary);
+            line-height: 1.7;
+        }
+        @media (max-width: 560px) {
+            .bar-chart { gap: 5px; }
+            .bar-item { min-width: 0; text-align: center; }
+            .bar-value { max-width: 100%; line-height: 1.25; font-variant-numeric: tabular-nums; }
+        }
+
         .bar-item {
             display: flex;
             flex-direction: column;
@@ -255,7 +268,7 @@
             background: linear-gradient(180deg, var(--color-primary), var(--color-primary-light));
             border-radius: 8px 8px 0 0;
             transition: height 0.5s ease;
-            min-height: 4px;
+            min-height: 0;
             opacity: 0.7;
         }
         /* 今天的那根不压暗 —— 之前靠内联 opacity 区分,CSP 把它丢了,

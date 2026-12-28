@@ -834,6 +834,7 @@ def register_routes(app):
                 # 书架页的进度条要知道「读到全书第几句」,光有总数算不出来。
                 # 章数少(几十)体积可忽略,换来的是进度条不说谎。
                 "chapter_sentences": chapter_sentences,
+                "source_format": data.get('source_format', 'epub'),
                 "lexile": _book_lexile(data),
                 "cover": _cover_url(data.get('cover')),  # R11: 兼容旧绝对路径
             })
