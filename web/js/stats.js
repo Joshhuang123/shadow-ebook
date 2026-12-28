@@ -270,36 +270,15 @@
         // 加载统计数据
         function loadStats() {
             const saved = localStorage.getItem('shadowStats');
-            if (saved) {
-                return { ...DEFAULT_STATS, ...JSON.parse(saved) };
-            }
-            return DEFAULT_STATS;
+            const stats = {...DEFAULT_STATS, ...JSON.parse(saved || '{}')};
+            stats.grammarProgress = JSON.parse(localStorage.getItem('grammarProgress') || 'null') || stats.grammarProgress;
+            return stats;
         }
 
         // 保存统计数据
         function saveStats(stats) {
             localStorage.setItem('shadowStats', JSON.stringify(stats));
             shadowReport({ stats: {vocabLevel: stats.vocabLevel} });
-        }
-
-        // 更新连续天数
-        function updateStreak(stats) {
-            const today = new Date().toISOString().split('T')[0];
-            const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-
-            if (stats.lastStudyDate === today) {
-                // 今天已学习，不更新连续天数
-            } else if (stats.lastStudyDate === yesterday) {
-                // 昨天学习过，连续天数+1
-                stats.streakDays++;
-                stats.lastStudyDate = today;
-            } else if (stats.lastStudyDate !== today) {
-                // 中间断了一天，重置为1
-                stats.streakDays = 1;
-                stats.lastStudyDate = today;
-            }
-
-            return stats;
         }
 
         // 格式化时间
@@ -337,7 +316,7 @@
                 <div class="stat-card">
                     <div class="stat-icon">⏱️</div>
                     <div class="stat-value">${formatTime(stats.totalStudyTime)}</div>
-                    <div class="stat-label">总学习时长</div>
+                    <div class="stat-label">本机学习时长</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-icon"><span class="ico ico-books" aria-hidden="true"></span></div>
@@ -356,8 +335,8 @@
                 </div>
                 <div class="stat-card">
                     <div class="stat-icon"><span class="ico ico-book" aria-hidden="true"></span></div>
-                    <div class="stat-value">${stats.chapterRead}</div>
-                    <div class="stat-label">读完章节</div>
+                    <div class="stat-value">${Object.values(stats.dailyStudyTime).filter(seconds => seconds > 0).length}</div>
+                    <div class="stat-label">本机学习天数</div>
                 </div>
             `;
         }
@@ -372,7 +351,7 @@
             // 获取近7天数据
             for (let i = 6; i >= 0; i--) {
                 const date = new Date(today.getTime() - i * 86400000);
-                const dateStr = date.toISOString().split('T')[0];
+                const dateStr = learningDay(date);
                 const dayName = days[date.getDay()];
                 const time = stats.dailyStudyTime[dateStr] || 0;
                 data.push({ date: dateStr, day: dayName, time });
@@ -382,7 +361,7 @@
 
             chart.innerHTML = data.map(d => {
                 const height = d.time > 0 ? Math.max((d.time / maxTime) * 150, 20) : 4;
-                const isToday = d.date === today.toISOString().split('T')[0];
+                const isToday = d.date === learningDay(today);
                 return `
                     <div class="bar-item">
                         <div class="bar-value">${d.time > 0 ? formatTime(d.time) : '-'}</div>
@@ -403,7 +382,7 @@
                 const g = stats.grammarProgress[key];
                 return sum + (g.correct || 0);
             }, 0);
-            const grammarMax = grammarKeys.length * 5;
+            const grammarMax = grammarKeys.reduce((sum, key) => sum + (stats.grammarProgress[key].total || 0), 0);
 
             const wordProgress = stats.wordsMastered > 0
                 ? Math.min((stats.wordsMastered / stats.wordsLearned) * 100, 100)
@@ -454,23 +433,20 @@
             });
         }
 
-        // 重置数据
-        function resetStats() {
-            if (confirm('确定要重置所有学习数据吗？此操作不可恢复。')) {
-                localStorage.removeItem('shadowStats');
-                const stats = loadStats();
-                renderStats(stats);
-                renderBarChart(stats);
-                renderProgress(stats);
-            }
-        }
-
         // 初始化
         function init() {
             const stats = loadStats();
             renderStats(stats);
             renderBarChart(stats);
             renderProgress(stats);
+
+            fetch('/api/vocab/stats').then(r => r.json()).then(counts => {
+                if (!counts.success) return;
+                stats.wordsLearned = counts.total;
+                stats.wordsMastered = counts.mastered;
+                renderStats(stats);
+                renderProgress(stats);
+            }).catch(() => {}); // 离线沿用本机统计
 
             // 初始化兴趣标签默认状态
             document.querySelectorAll('.interest-tag').forEach(t => {

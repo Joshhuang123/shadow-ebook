@@ -2837,3 +2837,22 @@
         .shelf-card-bar {
             background: var(--rule-strong);
         }
+
+#offline-book[hidden], #offline-shelf[hidden], #empty-import[hidden], #comp-next[hidden] {
+    display: none;
+}
+#offline-book, #comp-next, .comp-option {
+    min-height: 44px;
+    width: 100%;
+    white-space: normal;
+}
+.comp-option {
+    color: inherit;
+    font: inherit;
+    overflow-wrap: anywhere;
+}
+#comp-evidence {
+    margin-block: 1rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}

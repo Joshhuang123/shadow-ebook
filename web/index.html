@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+    <link rel="manifest" href="/manifest.json">
     <link rel="stylesheet" href="/styles/tokens.css">
     <link rel="stylesheet" href="/styles/base.css">
     <link rel="stylesheet" href="/styles/icons.css">
@@ -8,6 +9,7 @@
     <script src="/js/dispatcher.js"></script>
 <script src="/theme.js"></script>
 <script src="/sync.js"></script>
+    <script defer src="/js/study-clock.js"></script>
     <script src="/a11y.js"></script>
     <script src="/js/mic.js"></script>
     <meta charset="UTF-8">
@@ -53,6 +55,7 @@
         <!-- 书籍选择页 -->
         <div class="book-list-page" id="book-list-page">
             <!-- 继续读:有阅读进度时才出现,是这一页唯一的视觉焦点 -->
+            <p id="offline-shelf" class="shelf-hint" role="status" hidden>离线书架 · 仅显示已保存到这台设备的书</p>
             <section class="continue-card" id="continue-card" hidden>
                 <div class="continue-cover" id="continue-cover"></div>
                 <div class="continue-body">
@@ -70,9 +73,9 @@
             <!-- 空状态:一本书都没有时才出现 -->
             <section class="shelf-empty" id="shelf-empty" hidden>
                 <div class="shelf-empty-art" aria-hidden="true"><span class="ico ico-book ico--xl" aria-hidden="true"></span></div>
-                <h2 class="shelf-empty-title">开始你的第一本书吧!</h2>
-                <p class="shelf-empty-sub">点下面的「导入书籍」,把你的一本书加进来。</p>
-                <button class="btn btn-primary shelf-empty-btn" data-action="shelfImport"><span class="ico ico-download" aria-hidden="true"></span>导入书籍</button>
+                <h2 id="empty-title" class="shelf-empty-title">开始你的第一本书吧!</h2>
+                <p id="empty-sub" class="shelf-empty-sub">请家长导入一本英文书。打开书，点单词查词，点句子听朗读。</p>
+                <button id="empty-import" class="btn btn-primary shelf-empty-btn" data-action="shelfImport"><span class="ico ico-download" aria-hidden="true"></span>导入书籍</button>
                 <p class="shelf-empty-hint" id="shelf-empty-hint"></p>
             </section>
 
@@ -245,6 +248,8 @@
                             <button class="book-info-toggle" id="book-info-toggle">展开 ↓</button>
                         </div>
                     </div>
+
+                    <button type="button" id="offline-book" class="btn btn-secondary" data-action="toggleOfflineBook">保存本书到本机</button>
 
                     <!-- 目录 -->
                     <div class="sidebar-card">
@@ -440,6 +445,7 @@
     <script src="/js/audio-cache.js"></script>
     <script src="/js/reader-import.js"></script>
     <script src="/js/chapter-practice.js"></script>
+    <script src="/js/offline-books.js"></script>
     <script src="/js/index.js"></script>
 </body>
 </html>

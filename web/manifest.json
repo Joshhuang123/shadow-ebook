@@ -6,9 +6,12 @@
   "scope": "/",
   "display": "standalone",
   "background_color": "#F8FAFC",
-  "theme_color": "#4F46E5",
+  "theme_color": "#B86A4E",
   "orientation": "portrait-primary",
-  "categories": ["education", "books"],
+  "categories": [
+    "education",
+    "books"
+  ],
   "lang": "zh-CN",
   "icons": [
     {
@@ -64,15 +67,6 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
-    }
-  ],
-  "screenshots": [
-    {
-      "src": "/screenshot.png",
-      "sizes": "1280x720",
-      "type": "image/png",
-      "form_factor": "wide",
-      "label": "电子书阅读界面"
     }
   ]
 }

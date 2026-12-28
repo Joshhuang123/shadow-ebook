@@ -248,17 +248,27 @@
         // 三段结构:继续读大卡(有进度才出现) / 空状态(没书才出现) / 我的书架网格。
         // 排序按「正在读 → 最近读过 → 剩下的」,不按蓝思值分组 ——
         // 孩子回来时记得的是「上次读那本」,不是「上个月加的那个」。
+        function emptyShelfText(offline) {
+            document.getElementById('empty-title').textContent = offline ? '本机还没有离线书' : '开始你的第一本书吧！';
+            document.getElementById('empty-sub').textContent = offline
+                ? '联网打开书，在目录里点「保存本书到本机」。'
+                : '请家长导入一本英文书。打开书，点单词查词，点句子听朗读。';
+            document.getElementById('empty-import').hidden = offline;
+        }
         async function loadBookList() {
             try {
                 const [booksRes, progressRes] = await Promise.all([
-                    fetch('/api/books'),
-                    fetch('/api/progress').catch(() => ({ json: async () => ({ progress: {} }) })),
+                    fetch('/api/books').catch(() => null),
+                    fetch('/api/progress').catch(() => null),
                 ]);
-                const booksData = await booksRes.json();
-                const progressMap = (await progressRes.json()).progress || {};
+                const booksData = booksRes?.ok ? await booksRes.json() : {};
+                const offline = !booksRes || booksRes.status >= 500;
+                const progressMap = progressRes?.ok ? (await progressRes.json()).progress || {} : ReadingPosition.local();
+                document.getElementById('offline-shelf').hidden = !offline;
                 shelfProgress = progressMap;
 
-                const books = booksData.success ? booksData.books : [];
+                const books = offline ? await OfflineBooks.list() : (booksData.success ? booksData.books : []);
+                emptyShelfText(offline);
                 const continueCard = document.getElementById('continue-card');
                 const emptyState = document.getElementById('shelf-empty');
                 const shelfTitle = document.getElementById('shelf-title');
@@ -276,7 +286,7 @@
                     grid.innerHTML = '';
                     emptyState.hidden = false;
                     document.getElementById('shelf-empty-hint').textContent =
-                        parentAuthed ? '支持 EPUB / PDF / TXT / Word / MOBI' : '导入需要家长密码';
+                        offline ? '' : parentAuthed ? '支持 EPUB / PDF / TXT / Word / MOBI' : '导入需要家长密码';
                     return;
                 }
 
@@ -285,8 +295,8 @@
                 // 标题行一直显示 —— 「导入新书」就挂在这儿。
                 // 以前这个标题行在「只有继续读那一本」时被整个藏掉,
                 // 结果那一屏上找不到任何能加书的地方。
-                if (shelfHead) shelfHead.hidden = false;
-                if (shelfHint) shelfHint.hidden = false;
+                if (shelfHead) shelfHead.hidden = offline;
+                if (shelfHint) shelfHint.hidden = offline;
 
                 // 正在读 = 最近打开过的那本。取一个,其余全部进网格,避免同一本出现两次。
                 const currentId = pickContinueBookId(books, progressMap);
@@ -580,8 +590,7 @@
         async function loadBook(bookId) {
             const request = ++openRequest;
             try {
-                const res = await fetch(`/api/book/${bookId}`);
-                const data = await res.json();
+                const {response: res, data, offline} = await OfflineBooks.load(bookId);
 
                 if (request !== openRequest) return;
                 if (!data.success) {
@@ -628,6 +637,7 @@
                     updateDisplay(!saved);
                     clearTranslation();
                     showReader();
+                    OfflineBooks.display(bookData, offline);
                     calculateAR();
                 }
             } catch (err) {
@@ -1824,6 +1834,7 @@
             const offset = currentSentenceIndex - chapterStarts[ci];
             pendingProgress = { bookId: currentBookId, chapterIdx: ci, sentenceIdx: offset };
             shelfProgress[currentBookId] = {chapter_idx: ci, sentence_idx: offset, last_open_ts: Date.now()};
+            ReadingPosition.remember(currentBookId, shelfProgress[currentBookId]);
             _progressSaveTimer = setTimeout(flushProgress, 800);
         }
 
@@ -1994,7 +2005,7 @@
             setRecordHint('正在听,请跟读…');
 
             // 先放参考音,孩子听着读
-            playReferenceAudio();
+            playReferenceAudio(attempt);
 
             // 最多录 20 秒,免得忘了停一直占着麦克风
             recordingTimer = setTimeout(() => {
@@ -2016,16 +2027,16 @@
         }
 
         // 播放参考音频
-        async function playReferenceAudio() {
+        async function playReferenceAudio(attempt) {
             if (!sentences || sentences.length === 0) return;
             try {
                 const ttsRes = await fetch('/api/tts', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ text: sentences[currentSentenceIndex] })
+                    body: JSON.stringify({ text: attempt.sentence })
                 });
                 const data = await ttsRes.json();
-                if (data.success) {
+                if (data.success && isRecording && currentAttempt(attempt)) {
                     const audio = new Audio(data.audio_url);
                     audio.play();
                 }

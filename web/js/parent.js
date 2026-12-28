@@ -304,13 +304,21 @@
             const { vocabStats, bookProgress, booksList } = extras;
 
             // 概览
-            setText('totalBooks', stats.totalBooks ?? 0);
-            setText('totalMinutes', stats.totalMinutes ?? 0);
+            setText('totalBooks', bookProgress?.progress ? Object.keys(bookProgress.progress).length : stats.totalBooks ?? 0);
+            setText('totalMinutes', stats.totalStudyTime == null ? stats.totalMinutes ?? 0 : Math.floor(stats.totalStudyTime / 60));
             setText('streakDays', stats.streakDays ?? 0);
             setText('newWords', (vocabulary.newWords || []).length);
 
             // 周图表
-            renderWeeklyChart(stats.weeklyMinutes || {});
+            const minutes = {};
+            for (let back = 6; back >= 0; back--) {
+                const date = new Date();
+                date.setDate(date.getDate() - back);
+                const key = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+                minutes['周' + '日一二三四五六'[date.getDay()]] =
+                    Math.round((stats.dailyStudyTime?.[key] || 0) / 6) / 10;
+            }
+            renderWeeklyChart(stats.dailyStudyTime ? minutes : stats.weeklyMinutes || {});
 
             // 词汇分布: 优先用 R12 真状态机数据 (有 SRS 才有意义)
             const dist = vocabStats || vocabulary.masteryDistribution || { learning: 0, practicing: 0, familiar: 0, mastered: 0 };
@@ -428,8 +436,8 @@
             chart.classList.remove('is-empty');
             const maxMinutes = Math.max(30, ...values);
             const today = new Date().getDay();
-            const mondayIndex = today === 0 ? 6 : today - 1;
-            const orderedDays = [...days.slice(mondayIndex), ...days.slice(0, mondayIndex)];
+            const firstIndex = today; // 从六天前排到今天
+            const orderedDays = [...days.slice(firstIndex), ...days.slice(0, firstIndex)];
             for (const day of orderedDays) {
                 const minutes = Number(weeklyMinutes[day] || 0);
                 const height = minutes > 0 ? (minutes / maxMinutes * 100) : 5;
@@ -450,17 +458,32 @@
             }
         }
 
-        // 每日学习时间上限 (本地设置, 不用同步到 server)
         function loadSettings(serverSettings) {
-            const tl = localStorage.getItem('dailyTimeLimit') || '0';
-            const elTl = el('timeLimit');
-            const elEn = el('enableTimeLimit');
-            elTl.value = tl;
-            elEn.checked = localStorage.getItem('enableTimeLimit') === 'true';
-
-            elTl.onchange = (e) => localStorage.setItem('dailyTimeLimit', e.target.value);
-            elEn.onchange = (e) => localStorage.setItem('enableTimeLimit', e.target.checked);
-
+            const limit = serverSettings.dailyLimit || {minutes: 0, enabled: false};
+            const input = el('timeLimit');
+            const toggle = el('enableTimeLimit');
+            const save = el('save-limit');
+            input.value = limit.minutes;
+            toggle.checked = limit.enabled;
+            save.onclick = async () => {
+                const minutes = input.valueAsNumber;
+                if (!input.checkValidity() || !Number.isInteger(minutes) || (toggle.checked && !minutes)) {
+                    return setText('limit-status', '启用时请填写 1 到 180 的整数分钟');
+                }
+                save.disabled = input.disabled = toggle.disabled = true;
+                try {
+                    const r = await fetch('/api/parent/limit', {
+                        method:'POST', headers:{'Content-Type':'application/json'},
+                        body:JSON.stringify({minutes, enabled:toggle.checked})
+                    });
+                    if (!r.ok || !(await r.json()).success) throw new Error();
+                    setText('limit-status', '已保存，联网的学习页将在一分钟内更新');
+                } catch {
+                    setText('limit-status', '未保存，请检查网络和家长登录状态');
+                } finally {
+                    save.disabled = input.disabled = toggle.disabled = false;
+                }
+            };
             loadChildProfile();
             loadBackups();
         }
@@ -619,7 +642,7 @@
         }
 
         async function resetData() {
-            if (!confirm('确定要重置所有学习记录吗？此操作不可撤销！')) return;
+            if (!confirm('将清除所有设备的阅读进度、生词、复习和练习记录。保留书籍、孩子档案和设置。此操作不可撤销。')) return;
             if (!confirm('再次确认：清除所有学习数据？')) return;
             try {
                 const r = await fetch('/api/parent/reset', {

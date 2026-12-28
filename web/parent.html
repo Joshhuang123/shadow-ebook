@@ -395,25 +395,27 @@
                     
                     <div class="setting-item time-limit-setting">
                         <div>
-                            <div class="label">每日学习时间上限</div>
-                            <div class="desc">超过后提醒休息（设为0则不限制）</div>
+                            <div class="label">每日休息提醒</div>
+                            <div class="desc">按每台设备的活跃学习时间计算</div>
                         </div>
                         <div class="time-input">
-                            <input type="number" id="timeLimit" value="0" min="0" max="180">
+                            <input type="number" id="timeLimit" aria-label="每日提醒分钟数" required value="0" min="0" max="180">
                             <span>分钟</span>
                         </div>
                     </div>
                     
                     <div class="setting-item">
                         <div>
-                            <div class="label">启用时间限制</div>
-                            <div class="desc">开启后每天限时使用</div>
+                            <div class="label">启用提醒</div>
+                            <div class="desc">每天提醒一次，不强制锁屏</div>
                         </div>
                         <label class="toggle">
-                            <input type="checkbox" id="enableTimeLimit">
+                            <input type="checkbox" id="enableTimeLimit" aria-label="启用休息提醒">
                             <span class="slider"></span>
                         </label>
                     </div>
+                    <button type="button" class="btn btn-primary" id="save-limit">保存提醒</button>
+                    <span id="limit-status" role="status"></span>
                 </div>
 
                 <div class="settings-group">

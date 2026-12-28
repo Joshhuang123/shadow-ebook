@@ -98,7 +98,7 @@ sandbox.self = sandbox;
 
 const code = fs.readFileSync(path.join(ROOT, 'web/js/index.js'), 'utf8');
 vm.createContext(sandbox);
-for (const file of ['reading-position', 'audio-cache', 'reader-import']) {
+for (const file of ['reading-position', 'audio-cache', 'reader-import', 'offline-books']) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'web/js/' + file + '.js'), 'utf8'), sandbox);
 }
 vm.runInContext(code, sandbox, { filename: 'index.js' });

@@ -91,13 +91,7 @@ def test_body_brightness_flips_with_theme(path: str, page, app_url):
 def test_themeBtn_cycles_through_modes(path: str, page, app_url):
     """点 themeBtn 三次,应该 day → night → auto → day,data-theme 跟随变化。
 
-    已知 /stats 在 reload 第二次时 domcontentloaded 会超 30s,怀疑
-    stats.html 的 render 逻辑在 localStorage shadowStats 累积后跑 long task。
     """
-    if path == '/stats':
-        # TODO: 排查 /stats reload 第二次 domcontentloaded 超时 (issue #?)
-        pytest.skip('/stats: reload 后 stats.js render 卡住,等 fix 后再开')
-
     page.goto(app_url + path, wait_until='domcontentloaded')
     btn = page.locator('#themeBtn').first
     btn.wait_for(state='visible', timeout=30000)

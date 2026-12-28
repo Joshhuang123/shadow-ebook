@@ -1645,14 +1645,11 @@
             // 同步给服务端:知识图谱的掌握度全靠这条线。
             // 不同步的话,图谱永远是空的,「下一个该练什么」就只是
             // 按拓扑深度全量推荐,不是诊断。
-            syncMasteryToServer();
+            syncMasteryToServer({[key]: progress[key]}, key);
         }
 
-        // 把本地记的练习成绩整份推给服务端。
-        // 推整份而不是只推这一条 —— 这样**之前**练过的也一并补上,
-        // 不用为了喂图谱把每个点重练一遍。
-        async function syncMasteryToServer() {
-            const progress = loadPracticeProgress();
+        // 每次只提交刚完成的练习，避免刷新其他知识点的练习日期。
+        async function syncMasteryToServer(progress, key) {
             const items = Object.entries(progress)
                 .filter(([, v]) => v && v.total > 0)
                 .map(([k, v]) => ({ key: k, correct: v.correct, total: v.total }));
@@ -1664,13 +1661,12 @@
                     body: JSON.stringify({ items })
                 });
                 const j = await r.json();
-                if (j && j.success) showMasteryFeedback(key_of(items), j);
+                if (key && j.success) showMasteryFeedback(key, j);
+                return j.success || j.pending;
             } catch (e) {
                 // 离线也不该打扰孩子 —— 成绩已经存在本地了
             }
         }
-
-        function key_of(items) { return items[items.length - 1].key; }
 
         // 练完告诉孩子「这个点你现在会了」—— 反馈闭环要闭合,
         // 否则孩子不知道自己刚才练的到底算不算掌握。
@@ -1724,14 +1720,16 @@
         }
 
         // 页面加载时更新进度徽章
-        document.addEventListener('DOMContentLoaded', () => {
-        updateAllProgressBadges();
-        // 打开页面就把本地记的练习成绩同步给服务端 ——
-        // 之前练过的也算数,不用为了喂图谱把每个点重练一遍。
-        syncMasteryToServer();
-    });
+        document.addEventListener('DOMContentLoaded', async () => {
+            updateAllProgressBadges();
+            const state = await learningReady;
+            if (state?.epoch !== 0 || localStorage.getItem('shadowGrammarMigrated')) return;
+            const old = loadPracticeProgress();
+            if (!Object.keys(old).length || await syncMasteryToServer(old)) {
+                localStorage.setItem('shadowGrammarMigrated', '1');
+            }
+        });
 
-        // ========== 学习统计 ==========
         // PWA 注册
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('/service-worker.js')

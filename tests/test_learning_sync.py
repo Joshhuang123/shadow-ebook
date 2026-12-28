@@ -92,3 +92,31 @@ def test_shared_review_queue_respects_replays_and_legacy_dates(client):
     assert not client.get('/api/vocab/review-queue').json['queue']
     assert parent_data._load_parent_data()['vocabReviews']['garden']['review_count'] == 1
     assert client.get('/api/vocab/stats').json['familiar'] == 1
+
+
+def test_break_reminder_is_parent_only_and_survives_reset(client):
+    limit = dict(enabled=True, minutes=15)
+    path = '/api/parent/limit'
+    assert client.post(path, json=limit).status_code in (401, 403)
+    with client.session_transaction() as session:
+        session['parent_auth'] = True
+    for minutes in (-1, 0, 181, True, 'five', 2.5):
+        assert client.post(path, json=dict(enabled=True, minutes=minutes)).status_code == 400
+    assert client.post(path, json=limit).json['success']
+    parent_data.save_child_profile({'name': 'Demo'})
+    client.post('/api/parent/data', json={'settings': {'dailyLimit': {}}})
+    reset(client)
+    state = client.get('/api/learning/state').json
+    assert state['dailyLimit'] == limit
+    assert 'Demo' not in str(state)
+
+
+def test_legacy_word_map_and_daily_snapshot_cannot_erase_newer_data(client):
+    day = '2026-12-28'
+    client.post('/api/parent/data', json={'activity': {'day': day, 'studyTime': 60},
+                                          'vocabulary': {'newWords': [{'word': 'garden'}]}})
+    client.post('/api/parent/data', json={'stats': {'dailyStudyTime': {day: 5}},
+                                          'vocabulary': {'newWords': {'flower': True}}})
+    assert parent_data._load_section('stats')['dailyStudyTime'][day] == 60
+    queue = client.get('/api/vocab/review-queue').json['queue']
+    assert {r['word'] for r in queue} == {'garden', 'flower'}

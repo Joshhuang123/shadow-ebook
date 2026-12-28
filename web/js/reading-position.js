@@ -4,6 +4,17 @@ window.ReadingPosition = {
         if (saved?.chapter_idx !== chapter || !Number.isInteger(saved.sentence_idx)) return 0;
         return Math.max(0, Math.min(saved.sentence_idx, length - 1));
     },
+    local() {
+        return JSON.parse(localStorage.getItem('shadowPositions') || '{}');
+    },
+    remember(id, value) {
+        if (id && value) localStorage.setItem('shadowPositions', JSON.stringify({...this.local(), [id]:value}));
+    },
+    forget(id) {
+        const map = this.local();
+        delete map[id];
+        localStorage.setItem('shadowPositions', JSON.stringify(map));
+    },
     save(position) {
         return learningFetch('/api/progress', {
             method:'POST', keepalive:true, headers:{'Content-Type':'application/json'},

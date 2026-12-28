@@ -285,13 +285,14 @@ def load_child_profile() -> dict:
 
 def save_child_profile(profile: dict) -> dict:
     """写入孩子档案(家长页调用)。返回规范化后的档案。"""
-    settings = _load_section('settings')
-    settings['child'] = {
-        'name': str(profile.get('name') or '')[:40],
-        'age': profile.get('age'),
-        'lexile': profile.get('lexile'),
-    }
-    _save_section('settings', settings)
+    with learning.transaction() as conn:
+        settings = _load_section('settings', conn)
+        settings['child'] = {
+            'name': str(profile.get('name') or '')[:40],
+            'age': profile.get('age'),
+            'lexile': profile.get('lexile'),
+        }
+        _save_section('settings', settings, conn)
     return load_child_profile()
 
 
@@ -345,6 +346,14 @@ def calc_sentence_mastery(original_sec: float, recorded_sec: float) -> str:
 
 
 # === R12: 行级写路径 (孩子端热路径, 单行 UPSERT, 不再整表重写) ===
+def _word_entries(items):
+    """兼容早期 {word: true} 词表和带释义的列表。"""
+    if isinstance(items, dict):
+        return [{**(v if isinstance(v, dict) else {}), 'word': k}
+                for k, v in items.items() if v]
+    return items if isinstance(items, list) else []
+
+
 def seed_reviews(items=None):
     """兼容旧生词本。仅为缺少复习行的单词建档，不重置其他设备的进度。"""
     from datetime import date, datetime
@@ -352,9 +361,7 @@ def seed_reviews(items=None):
     with learning.transaction() as conn:
         if items is None:
             items = _load_section('vocabulary', conn).get('newWords')
-        if not isinstance(items, list):
-            return
-        for item in items:
+        for item in _word_entries(items):
             if not isinstance(item, dict) or not isinstance(item.get('word'), str):
                 continue
             word = item['word'].strip().lower()
@@ -595,7 +602,25 @@ def _deep_merge(dst: dict, src: dict) -> dict:
 def register_routes(app):
     @app.get('/api/learning/state')
     def learning_state():
-        return jsonify(success=True, epoch=learning.epoch()), 200, {'Cache-Control': 'no-store'}
+        limit = _load_section('settings').get('dailyLimit')
+        return jsonify(success=True, epoch=learning.epoch(), dailyLimit=limit), 200, {'Cache-Control': 'no-store'}
+
+    @app.post('/api/parent/limit')
+    @require_parent_auth
+    def parent_limit():
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify(success=False, error='需要提醒设置'), 400
+        minutes = payload.get('minutes')
+        enabled = payload.get('enabled')
+        if (type(minutes) is not int or not 0 <= minutes <= 180 or
+                type(enabled) is not bool or (enabled and not minutes)):
+            return jsonify(success=False, error='启用时请填写 1 到 180 分钟'), 400
+        with learning.transaction() as conn:
+            settings = _load_section('settings', conn)
+            settings['dailyLimit'] = dict(minutes=minutes, enabled=enabled)
+            _save_section('settings', settings, conn)
+        return jsonify(success=True)
 
     @app.route('/api/parent/check')
     def parent_check():
@@ -687,6 +712,19 @@ def register_routes(app):
                     current = _load_section(section, conn)
                     patch = payload[section].copy()
                     if section == 'stats':
+                        # 旧浏览器仍会上报整份本机统计，不能覆盖其他设备已累计的秒数。
+                        if 'dailyStudyTime' in patch:
+                            days = patch.pop('dailyStudyTime')
+                            prior = current.get('dailyStudyTime') or {}
+                            if isinstance(days, dict):
+                                patch['dailyStudyTime'] = {
+                                    day: max(prior.get(day, 0), seconds)
+                                    for day, seconds in days.items()
+                                    if type(seconds) is int and seconds >= 0
+                                }
+                        if 'lastStudyDate' in patch and str(patch['lastStudyDate']) <= str(current.get('lastStudyDate') or ''):
+                            patch.pop('lastStudyDate')
+                            patch.pop('streakDays', None)
                         for field in learning.COUNTERS:
                             if field in patch:
                                 value = patch.pop(field)
@@ -695,9 +733,10 @@ def register_routes(app):
                     if section == 'settings':
                         for field in ('child', 'dailyLimit'):
                             patch.pop(field, None)
-                    if section == 'vocabulary' and isinstance(patch.get('newWords'), list):
+                    if section == 'vocabulary' and 'newWords' in patch:
+                        patch['newWords'] = _word_entries(patch['newWords'])
                         merged = {}
-                        for item in [*(current.get('newWords') or []), *patch['newWords']]:
+                        for item in [*_word_entries(current.get('newWords')), *patch['newWords']]:
                             if isinstance(item, dict) and isinstance(item.get('word'), str):
                                 key = item['word'].strip().lower()
                                 if key:
@@ -807,7 +846,7 @@ def register_routes(app):
             limit = 20
         limit = max(1, min(limit, 50))
         due = _get_due_reviews(limit=limit)
-        items = _load_section('vocabulary').get('newWords') or []
+        items = _word_entries(_load_section('vocabulary').get('newWords'))
         meanings = {item['word'].lower(): item.get('meaning') for item in items
                     if isinstance(item, dict) and isinstance(item.get('word'), str)}
         return jsonify({

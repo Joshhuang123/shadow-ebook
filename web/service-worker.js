@@ -4,7 +4,7 @@
 // v19:不只是发版 —— 有浏览器 profile 的缓存里存进了**写坏的文件**
 // (改到一半时被缓存下来),结果是整页白屏、DOM 还在但一个字都不画。
 // 换名 = 一次性把这些坏缓存整体丢掉,不用去教用户怎么清缓存。
-const CACHE_NAME = 'shadow-ebook-v19';
+const CACHE_NAME = 'shadow-ebook-v20';
 // R11: 字体从 install 预缓存里拿掉 (5 个 ttf ~ 1-2MB, 用户没开过页面也要下)
 // 改成 runtime cache, 第一次访问页面时才按需缓存
 const STATIC_ASSETS = [
@@ -16,6 +16,27 @@ const STATIC_ASSETS = [
   '/manifest.json',
   '/theme.js',
   '/sync.js',
+  '/js/study-clock.js',
+  '/js/audio-cache.js',
+  '/js/chapter-practice.js',
+  '/js/dispatcher.js',
+  '/js/grammar.js',
+  '/js/index.js',
+  '/js/mic.js',
+  '/js/offline-books.js',
+  '/js/reader-import.js',
+  '/js/reading-position.js',
+  '/js/review-store.js',
+  '/js/stats.js',
+  '/js/tutor.js',
+  '/styles/base.css',
+  '/styles/components.css',
+  '/styles/icons.css',
+  '/styles/pages/ebook.css',
+  '/styles/pages/grammar.css',
+  '/styles/pages/stats.css',
+  '/styles/pages/tutor.css',
+  '/styles/tokens.css',
   '/a11y.js',
   '/kid-touch.css',
   '/fonts/fonts.css',
@@ -37,9 +58,8 @@ self.addEventListener('install', (event) => {
     caches.open(CACHE_NAME)
       .then((cache) => {
         console.log('[SW] Caching static assets');
-        return cache.addAll(STATIC_ASSETS).catch(err => {
-          console.log('[SW] Cache failed, continuing:', err);
-        });
+        // 新版本缺少资源时让安装失败，保留完整的旧版离线入口。
+        return cache.addAll(STATIC_ASSETS);
       })
       .then(() => {
         console.log('[SW] Skip waiting');

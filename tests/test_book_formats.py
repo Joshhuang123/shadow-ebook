@@ -518,3 +518,14 @@ def test_staging_cleans_expired():
     meta.write_text(__import__('json').dumps(info), encoding='utf-8')
     import_stage.cleanup_expired()
     assert import_stage.get(token) == (None, None)
+
+
+def test_first_book_guide_imports_two_chapters(client):
+    _login(client)
+    sample = ROOT / 'docs' / 'first-book.txt'
+    with sample.open('rb') as f:
+        result = client.post('/api/book/import', data={'file': (f, sample.name)}).json
+    assert result['success'], result
+    assert result['total_chapters'] == 2
+    book = client.get('/api/book/' + result['book_id']).json['book']
+    assert 'firefly' in ' '.join(book['chapters'][1]['sentences'])

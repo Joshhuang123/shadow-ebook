@@ -12,7 +12,7 @@
         expired = true;
         if (Number(localStorage.getItem(versionKey) || 0) < next) {
             for (const key of ['shadowStats', 'lookedWords', 'vocabulary', 'grammarProgress',
-                               'shadowMigrated', ...keys()]) localStorage.removeItem(key);
+                               'shadowMigrated', 'shadowGrammarMigrated', 'shadowReminded', 'shadowPositions', ...keys()]) localStorage.removeItem(key);
             localStorage.setItem(versionKey, next);
         }
         location.reload();
@@ -25,9 +25,13 @@
         if (!r.ok) throw new Error('无法读取学习版本');
         const info = await r.json();
         if (info.epoch > cached) reset(info.epoch);
+        if (!expired) localStorage.setItem('shadowDailyLimit', JSON.stringify(info.dailyLimit || null));
         return info;
     }
     const ready = state().catch(() => null);
+    setInterval(() => {
+        if (!document.hidden) state().catch(() => {});
+    }, 60000);
 
     async function send(url, options, operation) {
         await ready;
@@ -48,10 +52,13 @@
         retryTimer = setTimeout(() => { retryTimer = null; flush(); }, 30000);
     }
     function flush(target) {
+        const pendingKeys = keys();
         const run = serial.then(async () => {
             let response;
-            for (const key of keys()) {
-                const item = JSON.parse(localStorage.getItem(key) || 'null');
+            for (const key of pendingKeys) {
+                let item;
+                try { item = JSON.parse(localStorage.getItem(key) || 'null'); }
+                catch { continue; } // 单个损坏的项目不能堵住后面的进度
                 if (!item || expired) continue;
                 if (item.epoch !== cached) {
                     if (item.epoch < cached) localStorage.removeItem(key);
@@ -64,23 +71,27 @@
                         break;
                     }
                     localStorage.removeItem(key);
-                    if (key === target) response = r;
+                    if (key === target) { response = r; break; }
                 } catch {
                     retry();
                     break;
                 }
             }
-            return response || new Response(JSON.stringify({success:false, pending: !!target && !!localStorage.getItem(target)}),
-                {status: 202, headers: {'Content-Type':'application/json'}});
+            if (response) return response;
+            const pending = !!target && !!localStorage.getItem(target);
+            return new Response(JSON.stringify({success: !pending && !expired, pending}),
+                {status: pending ? 202 : 200, headers: {'Content-Type':'application/json'}});
         });
         serial = run.catch(retry);
         return run;
     }
 
     // 录音永不落入待发队列。JSON 操作先保存后发送，包括页面关闭时的最后一次进度。
+    let sequence = 0;
     function write(url, options) {
+        if (expired) return Promise.reject(new Error('学习记录已重置'));
         if (typeof options.body !== 'string') return send(url, options);
-        const id = prefix + Date.now() + '-' + crypto.getRandomValues(new Uint32Array(3)).join('-');
+        const id = prefix + Date.now() + '-' + String(++sequence).padStart(8, '0') + '-' + crypto.getRandomValues(new Uint32Array(3)).join('-');
         try {
             localStorage.setItem(id, JSON.stringify({epoch: cached, url, options}));
         } catch {

@@ -377,7 +377,9 @@ async function deleteBook(bookId, bookTitle) {
     if (!confirm(`确定删除《${bookTitle}》？`)) return;
 
     try {
-        await fetch(`/api/book/${bookId}`, { method: 'DELETE' });
+        const res = await fetch(`/api/book/${bookId}`, { method: 'DELETE' });
+        if (!res.ok || !(await res.json()).success) throw new Error('删除失败');
+        await OfflineBooks.remove(bookId);
         loadBookList();
     } catch (err) {
         alert('删除失败');
