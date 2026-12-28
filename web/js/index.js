@@ -217,12 +217,13 @@
         loadTtsMode();
 
         // 显示书籍列表
-        function showBookList() {
+        async function showBookList() {
             openRequest++;
-            flushProgress();
+            const saving = flushProgress();
             if (isRecording) stopRecording();
             document.getElementById('book-list-page').classList.remove('hidden');
             document.getElementById('reader-page').classList.remove('active');
+            await saving;
             loadBookList();
         }
 
@@ -1157,7 +1158,7 @@
                 element.classList.remove('looked');
                 delete lookedWords[cleanWord];
                 localStorage.setItem('lookedWords', JSON.stringify(lookedWords));
-                shadowReport({ vocabulary: { lookedWords } });
+                shadowReport({ vocabulary: { lookedWords: { [cleanWord]: !!lookedWords[cleanWord] } } });
                 return;
             }
 
@@ -1165,7 +1166,7 @@
             element.classList.add('looked');
             lookedWords[cleanWord] = true;
             localStorage.setItem('lookedWords', JSON.stringify(lookedWords));
-            shadowReport({ vocabulary: { lookedWords } });
+            shadowReport({ vocabulary: { lookedWords: { [cleanWord]: !!lookedWords[cleanWord] } } });
 
             const modal = document.getElementById('word-modal');
             document.getElementById('modal-word').textContent = cleanWord;
@@ -1273,7 +1274,7 @@
             });
 
             localStorage.setItem('vocabulary', JSON.stringify(vocabulary));
-            shadowReport({ vocabulary: { newWords: vocabulary } });
+            shadowReport({ vocabulary: { newWords: [vocabulary[vocabulary.length - 1]] } });
             updateVocabCount();
             renderVocabList();
             updateReviewReminder();
@@ -2719,36 +2720,6 @@
         }
 
         // ========== 学习统计 ==========
-        function updateStats(data) {
-            const stats = JSON.parse(localStorage.getItem('shadowStats') || '{}');
-            const today = new Date().toISOString().split('T')[0];
-
-            // 更新每日学习时间
-            if (data.studyTime) {
-                stats.totalStudyTime = (stats.totalStudyTime || 0) + data.studyTime;
-                stats.dailyStudyTime = stats.dailyStudyTime || {};
-                stats.dailyStudyTime[today] = (stats.dailyStudyTime[today] || 0) + data.studyTime;
-            }
-            if (data.wordsLearned) stats.wordsLearned = (stats.wordsLearned || 0) + data.wordsLearned;
-            if (data.wordsMastered) stats.wordsMastered = (stats.wordsMastered || 0) + data.wordsMastered;
-            if (data.sentencesPracticed) stats.sentencesPracticed = (stats.sentencesPracticed || 0) + data.sentencesPracticed;
-            if (data.chapterRead) stats.chapterRead = (stats.chapterRead || 0) + data.chapterRead;
-
-            // 更新连续天数
-            const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-            if (stats.lastStudyDate === today) {
-                // 今天已学习
-            } else if (stats.lastStudyDate === yesterday) {
-                stats.streakDays = (stats.streakDays || 0) + 1;
-            } else {
-                stats.streakDays = 1;
-            }
-            stats.lastStudyDate = today;
-
-            localStorage.setItem('shadowStats', JSON.stringify(stats));
-            shadowReport({ stats });
-        }
-
         // ========== 阅读理解题 ==========
         // 示例阅读理解题目（实际应用中可以从后端加载）
         const comprehensionQuestions = {

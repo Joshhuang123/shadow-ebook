@@ -642,15 +642,30 @@ def register_routes(app):
             return jsonify({"success": False, "error": f"上报过快, {retry} 秒后再试"}), 429
 
         payload = request.json or {}
+        if not isinstance(payload, dict):
+            return jsonify(success=False, error='无效记录'), 400
         now = int(time.time() * 1000)
         # 一个事务包住所有 section 的读改写: 两个 worker 同时上报也不会互相丢段
         with learning.transaction() as conn:
+            if 'activity' in payload:
+                stats = _load_section('stats', conn)
+                event = payload['activity']
+                if not isinstance(event, dict) or not learning.apply_activity(stats, event):
+                    return jsonify(success=False, error='无效学习活动'), 400
+                _save_section('stats', stats, conn, now)
             for section in ('stats', 'vocabulary', 'settings'):
                 if section in payload and isinstance(payload[section], dict):
                     current = _load_section(section, conn)
                     patch = payload[section].copy()
+                    if section == 'stats':
+                        for field in learning.COUNTERS:
+                            if field in patch:
+                                value = patch.pop(field)
+                                if type(value) is int and value >= 0:
+                                    patch[field] = max(current.get(field, 0), value)
                     if section == 'settings':
-                        patch.pop('child', None)
+                        for field in ('child', 'dailyLimit'):
+                            patch.pop(field, None)
                     if section == 'vocabulary' and isinstance(patch.get('newWords'), list):
                         merged = {}
                         for item in [*(current.get('newWords') or []), *patch['newWords']]:
@@ -682,6 +697,7 @@ def register_routes(app):
     def parent_reset():
         with learning.transaction() as conn:
             conn.execute("DELETE FROM parent_section WHERE name IN ('stats','vocabulary')")
+            conn.execute('DELETE FROM learning_receipt')
             conn.execute('DELETE FROM kg_mastery')
             conn.execute('DELETE FROM kg_phoneme_practice')
             conn.execute('UPDATE learning_state SET epoch=epoch+1 WHERE id=1')

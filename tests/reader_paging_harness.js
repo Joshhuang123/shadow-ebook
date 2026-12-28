@@ -85,7 +85,7 @@ const sandbox = {
   isNaN, parseInt, parseFloat, encodeURIComponent, decodeURIComponent, btoa: () => '', atob: () => '',
   addEventListener: () => {},
   // sync.js 在真页面里由 <script> 单独加载,这里不引入它 —— 上报不是被测对象。
-  shadowReport: () => {},
+  shadowReport: () => {}, updateStats: () => {},
   indexedDB: {
     open: () => ({ onsuccess: null, onupgradeneeded: null, onerror: null,
                    result: { createObjectStore: () => ({ put: () => {}, get: () => ({}) }), objectStoreNames: { contains: () => false } } }),

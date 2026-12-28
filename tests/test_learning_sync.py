@@ -52,3 +52,27 @@ def test_reset_fences_all_previous_writers(client):
     assert state['epoch'] == 1
     assert client.post('/api/progress', json={'bookId': 'new', 'sentenceIdx': 2},
                        headers={'X-Learning-Epoch': '1'}).get_json()['success']
+
+
+def test_retry_counts_event_once_and_reset_rejects_late_attempt(client):
+    body = {'activity': {'day': '2026-12-28', 'studyTime': 30, 'sentencesPracticed': 1}}
+    def send(key):
+        return client.post('/api/parent/data', json=body, headers={'X-Learning-Op': key})
+    for key in ('device-a', 'device-a', 'device-b'):
+        assert send(key).status_code == 200
+    stats = parent_data._load_parent_data()['stats']
+    assert stats['totalStudyTime'] == 60
+    assert stats['dailyStudyTime'] == {'2026-12-28': 60}
+    assert stats['sentencesPracticed'] == 2
+    reset(client)
+    assert send('device-a').status_code == 409
+    assert not parent_data._load_parent_data()['stats']
+
+
+def test_stale_snapshot_cannot_decrease_counts_or_edit_profile(client):
+    parent_data.save_child_profile({'lexile': 450})
+    for count in [4, 1]:
+        client.post('/api/parent/data', json={'stats': {'sentencesPracticed': count},
+                                              'settings': {'child': {'lexile': 250}}})
+    assert parent_data.load_child_profile()['lexile'] == 450
+    assert parent_data._load_parent_data()['stats']['sentencesPracticed'] == 4

@@ -31,8 +31,53 @@ def guarded(fn):
     def wrapper(*args, **kwargs):
         if request.method != 'POST':
             return fn(*args, **kwargs)
-        with write_txn():
+        with write_txn() as conn:
             if not current():
                 return stale()
-            return fn(*args, **kwargs)
+            operation = request.headers.get('X-Learning-Op')
+            if not operation:
+                return fn(*args, **kwargs)
+            if len(operation) > 96:
+                return jsonify(success=False, error='无效操作标识'), 400
+            key = (request.endpoint, operation)
+            if conn.execute('SELECT 1 FROM learning_receipt WHERE endpoint=? AND operation=?', key).fetchone():
+                return jsonify(success=True, duplicate=True)
+            from flask import make_response
+            response = make_response(fn(*args, **kwargs))
+            if response.status_code == 200 and response.get_json().get('success'):
+                conn.execute('INSERT INTO learning_receipt VALUES (?,?)', key)
+            return response
     return wrapper
+
+
+COUNTERS = ('sentencesPracticed', 'wordsMastered', 'chapterRead', 'wordsLearned', 'totalStudyTime')
+
+
+def apply_activity(stats, event):
+    """一次增量。按设备本地日归档，离线补交不会把最后学习日倒退。"""
+    from datetime import date, timedelta
+    day = event.get('day')
+    if not isinstance(day, str):
+        return False
+    try:
+        when = date.fromisoformat(day)
+    except ValueError:
+        return False
+    if day != when.isoformat():
+        return False
+    for key in ('sentencesPracticed', 'chapterRead', 'studyTime'):
+        value = event.get(key, 0)
+        if type(value) is not int or not 0 <= value <= (3600 if key == 'studyTime' else 1):
+            return False
+        if not value:
+            continue
+        field = 'totalStudyTime' if key == 'studyTime' else key
+        stats[field] = stats.get(field, 0) + value
+    daily = stats.setdefault('dailyStudyTime', {})
+    daily[day] = daily.get(day, 0) + event.get('studyTime', 0)
+    last = stats.get('lastStudyDate') or ''
+    if day > last:
+        consecutive = (when - timedelta(days=1)).isoformat() == last if when > date.min else False
+        stats['streakDays'] = (stats.get('streakDays', 0) if consecutive else 0) + 1
+        stats['lastStudyDate'] = day
+    return True

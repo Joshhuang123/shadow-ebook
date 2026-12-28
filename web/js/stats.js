@@ -279,7 +279,7 @@
         // 保存统计数据
         function saveStats(stats) {
             localStorage.setItem('shadowStats', JSON.stringify(stats));
-            shadowReport({ stats });
+            shadowReport({ stats: {vocabLevel: stats.vocabLevel} });
         }
 
         // 更新连续天数
