@@ -242,3 +242,48 @@ def test_phone_navigation_chart_and_parent_pin(reader):
     pin = reader.locator('.pwd-digit')
     assert len({x.bounding_box()['y'] for x in pin.all()}) == 1
     assert all(x.get_attribute('inputmode') == 'numeric' for x in pin.all())
+
+
+def test_quiet_reading_keeps_cursor_and_reaches_100(reader):
+    for width in (1024, 320):
+        reader.set_viewport_size({'width': width, 'height': 820})
+        reader.click('#quiet-toggle')
+        assert reader.locator('#quiet-toggle').get_attribute('aria-pressed') == 'true'
+        assert reader.locator('#sidebar').is_hidden()
+        assert reader.evaluate('currentSentenceIndex') == 24
+        assert reader.evaluate("document.querySelector('.reader-foot').scrollWidth <= innerWidth")
+        reader.keyboard.press('Escape')
+        assert reader.locator('#quiet-toggle').get_attribute('aria-pressed') == 'false'
+    reader.evaluate('currentSentenceIndex = sentences.length - 1; updateDisplay()')
+    assert reader.locator('#reader-progress').get_attribute('aria-valuenow') == '100'
+    reader.click('.reader-back')
+    reader.wait_for_selector('#continue-pos:has-text("100%")')
+
+
+def test_parent_panels_reminder_and_week(reader):
+    reader.set_viewport_size({'width': 390, 'height': 844})
+    base = reader.url
+    reader.evaluate('updateStats({studyTime: 95})')
+    reader.wait_for_load_state('networkidle')
+    assert reader.context.request.post(base + 'api/parent/login', data={'pin':'0000'}).json()['success']
+    reader.goto(base + 'parent')
+    reader.wait_for_selector('#bookProgressList progress')
+    assert reader.locator('#bookProgressList progress').get_attribute('value') == '78'
+    assert '1 分 35 秒' in reader.inner_text('#weeklyChart')
+    reader.locator('#weeklyChart .week-day').first.click()
+    assert '没有时长记录' in reader.inner_text('#weeklyChart .week-detail')
+    reader.click('#tab-skills')
+    reader.keyboard.press('ArrowRight')
+    assert reader.locator('#childName').is_visible()
+    reader.fill('#timeLimit', '12')
+    reader.click('label.toggle')
+    reader.click('#save-limit')
+    reader.wait_for_selector('#limit-status:has-text("已保存")')
+    reader.click('#tab-system')
+    assert reader.locator('#btnBackupNow').is_hidden()
+    reader.get_by_text('备份、导出与重置', exact=True).click()
+    assert reader.locator('#btnBackupNow').is_visible()
+    reader.click('#tab-child')
+    assert reader.input_value('#timeLimit') == '12'
+    reader.click('#logout-btn')
+    reader.wait_for_selector('#dashboardSection', state='hidden')

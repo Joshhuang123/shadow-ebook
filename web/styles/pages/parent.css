@@ -231,62 +231,6 @@
             color: var(--color-secondary);
         }
 
-        /* Activity Chart */
-        .activity-chart {
-            display: flex;
-            align-items: flex-end;
-            justify-content: space-between;
-            height: 150px;
-            padding: 20px 0;
-            gap: 8px;
-        }
-        /* 一周都没有记录时:不画空柱子,给一句话 */
-        .activity-chart.is-empty {
-            align-items: center;
-            justify-content: flex-start;
-            height: auto;
-            padding: 26px 0;
-        }
-        .chart-empty {
-            margin: 0;
-            font-size: 0.92em;
-            font-weight: 300;
-            color: var(--text-secondary);
-        }
-
-        .chart-bar {
-            flex: 1;
-            background: linear-gradient(180deg, var(--color-primary) 0%, var(--color-primary-light) 100%);
-            border-radius: 8px 8px 0 0;
-            min-width: 30px;
-            position: relative;
-            transition: transform 300ms ease-out, background-color 300ms ease-out, color 300ms ease-out, box-shadow 300ms ease-out;
-        }
-
-        .chart-bar:hover {
-            opacity: 0.8;
-            transform: scaleY(1.05);
-        }
-
-        .chart-bar .day-label {
-            position: absolute;
-            bottom: -25px;
-            left: 50%;
-            transform: translateX(-50%);
-            font-size: 0.75em;
-            color: var(--text-secondary);
-        }
-
-        .chart-bar .time-label {
-            position: absolute;
-            top: -25px;
-            left: 50%;
-            transform: translateX(-50%);
-            font-size: 0.7em;
-            color: var(--text-secondary);
-            white-space: nowrap;
-        }
-
         /* Recent Activity */
         .activity-list {
             list-style: none;
@@ -1134,3 +1078,88 @@
             color: var(--text-secondary);
             line-height: 1.6;
         }
+
+.parent-heading {
+    padding: 0;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin: 8px 0 18px;
+}
+.parent-heading h1 { font: 600 clamp(28px, 4vw, 38px)/1.25 var(--font-display-bold); }
+.parent-heading span, .parent-panel small, #parent-notice {
+    color: var(--text-secondary);
+    font: 400 13px/1.5 var(--font-sans);
+}
+.parent-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-bottom: 1px solid var(--rule-strong);
+}
+.parent-tabs button {
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid transparent;
+    padding: 0;
+    min-height: 50px;
+    color: var(--text-secondary);
+    font-weight: 500;
+    cursor: pointer;
+}
+.parent-tabs button:hover { background: var(--tint-primary); }
+.parent-tabs button[aria-selected="true"] {
+    color: var(--primary-fill);
+    border-bottom-color: var(--primary-fill);
+    font-weight: 650;
+}
+.parent-panel[hidden], .parent-panel [hidden] { display: none; }
+.parent-panel .card { margin-bottom: 12px; padding-block: 22px 12px; min-width: 0; }
+.parent-panel .card:first-child { border-top: none; }
+.parent-panel .card-title { font-size: 20px; margin-bottom: 14px; }
+.parent-panel .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.parent-panel .stat-card { padding: 6px 10px; border-bottom: none; }
+.parent-panel .stat-card .icon { display: none; }
+.parent-panel .stat-card .value { font-size: 28px; color: var(--text-primary); }
+.parent-panel .stat-card .label { font-size: 13px; }
+#panel-overview:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; }
+#panel-overview .overview-counts, #past-activity { grid-column: 1 / -1; }
+.book-progress-item {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: 5px 12px;
+    padding: 12px 0;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+.book-progress-item strong {
+    grid-column: 1 / -1;
+    font: 600 18px/1.25 var(--font-display-bold);
+    overflow-wrap: anywhere;
+}
+.book-progress-item span { color: var(--text-secondary); }
+.book-progress-item b { grid-area: 2 / 2; color: var(--primary-fill); }
+.book-progress-item progress { grid-column: 1 / -1; width: 100%; height: 9px; accent-color: var(--color-secondary); }
+.parent-panel summary { cursor: pointer; padding-block: 16px; color: var(--primary-fill); }
+.parent-fold { border-bottom: 1px solid var(--rule-strong); }
+.parent-fold > summary { font-size: 18px; color: var(--text-primary); font-weight: 600; padding: 20px 0; }
+.parent-fold[open] > summary { color: var(--primary-fill); }
+.parent-fold > .card { border: none; padding-top: 0; }
+.parent-panel :is(summary,button):focus-visible, .parent-tabs button:focus-visible {
+    outline: 2px solid var(--primary-fill);
+    outline-offset: 2px;
+}
+@media (max-width: 760px) {
+    #panel-overview:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+    .parent-panel .stats-grid { gap: 4px; }
+    .parent-panel .stat-card { padding: 4px 0 4px 8px; }
+    .parent-panel .stat-card .value { font-size: 23px; }
+    .parent-panel .stat-card .label { font-size: 12px; }
+    .parent-panel .card { padding-block: 16px 8px; margin-bottom: 8px; }
+    .parent-tabs button { font-size: 14px; }
+}
+@media (max-width: 365px) {
+    .parent-panel .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .parent-tabs button { font-size: 13px; }
+}

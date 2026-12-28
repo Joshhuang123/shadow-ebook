@@ -37,6 +37,7 @@
         // 初始化
         document.addEventListener('DOMContentLoaded', async () => {
             initPasswordInputs();
+            initParentTabs();
             try {
                 const r = await fetch('/api/parent/check', { credentials: 'same-origin' });
                 const j = await r.json();
@@ -45,6 +46,30 @@
                 console.warn('auth check failed', e);
             }
         });
+
+        function selectParentTab(tab) {
+            for (const item of document.querySelectorAll('.parent-tabs [role="tab"]')) {
+                const selected = item === tab;
+                item.setAttribute('aria-selected', String(selected));
+                item.tabIndex = selected ? 0 : -1;
+                el(item.getAttribute('aria-controls')).hidden = !selected;
+            }
+        }
+
+        function initParentTabs() {
+            const tabs = Array.from(document.querySelectorAll('.parent-tabs [role="tab"]'));
+            tabs.forEach((tab, i) => {
+                tab.addEventListener('click', () => selectParentTab(tab));
+                tab.addEventListener('keydown', event => {
+                    const next = {ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1}[event.key];
+                    if (next === undefined) return;
+                    event.preventDefault();
+                    const target = tabs[(next + tabs.length) % tabs.length];
+                    selectParentTab(target);
+                    target.focus();
+                });
+            });
+        }
 
         // 密码输入处理
         function initPasswordInputs() {
@@ -96,6 +121,7 @@
         }
 
         async function showDashboard() {
+            selectParentTab(el('tab-overview'));
             el('logout-btn').hidden = false;
             el('loginSection').classList.add('hidden');
             el('dashboardSection').classList.remove('hidden');
@@ -109,6 +135,7 @@
                 });
             } catch (e) { /* 即使网络错误也继续清 UI */ }
             el('logout-btn').hidden = true;
+            document.querySelectorAll('.parent-fold').forEach(fold => { fold.open = false; });
             el('dashboardSection').classList.add('hidden');
             el('loginSection').classList.remove('hidden');
             clearPwdInputs();
@@ -138,7 +165,10 @@
 
         // 加载统计数据 (从 server)
         async function loadStats() {
-            let payload = { stats: {}, vocabulary: {}, settings: {} };
+            const notice = el('parent-notice');
+            notice.hidden = false;
+            notice.textContent = '正在读取学习记录…';
+            let payload;
             try {
                 const r = await fetch('/api/parent/data', { credentials: 'same-origin' });
                 if (r.ok) {
@@ -148,6 +178,11 @@
             } catch (e) {
                 console.warn('load parent data failed', e);
             }
+            if (!payload) {
+                notice.textContent = '读取失败，请检查网络后刷新页面并重新登录。';
+                return;
+            }
+            notice.hidden = true;
             // R12: 真 vocab 状态机数据 (从 /api/vocab/stats 拿真计数)
             //      + 阅读进度 (/api/progress)
             //      + 句子熟练度汇总
@@ -308,19 +343,10 @@
             // 概览
             setText('totalBooks', bookProgress?.progress ? Object.keys(bookProgress.progress).length : stats.totalBooks ?? 0);
             setText('totalMinutes', stats.totalStudyTime == null ? stats.totalMinutes ?? 0 : Math.floor(stats.totalStudyTime / 60));
-            setText('streakDays', stats.streakDays ?? 0);
+            setText('streakDays', StudyWeek.streak(stats));
             setText('newWords', (vocabulary.newWords || []).length);
 
-            // 周图表
-            const minutes = {};
-            for (let back = 6; back >= 0; back--) {
-                const date = new Date();
-                date.setDate(date.getDate() - back);
-                const key = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-                minutes['周' + '日一二三四五六'[date.getDay()]] =
-                    Math.round((stats.dailyStudyTime?.[key] || 0) / 6) / 10;
-            }
-            renderWeeklyChart(stats.dailyStudyTime ? minutes : stats.weeklyMinutes || {});
+            StudyWeek.render(el('weeklyChart'), stats);
 
             // 词汇分布: 优先用 R12 真状态机数据 (有 SRS 才有意义)
             const dist = vocabStats || vocabulary.masteryDistribution || { learning: 0, practicing: 0, familiar: 0, mastered: 0 };
@@ -334,38 +360,60 @@
 
             // R12: 显示今日到期复习数
             const dueEl = document.getElementById('vocabDueNow');
-            if (dueEl && typeof dist.due_now === 'number') {
-                dueEl.textContent = dist.due_now;
-                dueEl.style.display = dist.due_now > 0 ? '' : 'none';
-            }
+            if (dueEl) dueEl.textContent = dist.due_now ?? '—';
 
             // R12: per-book 阅读进度
-            renderBookProgress(bookProgress?.progress || {}, booksList?.books || []);
+            if (bookProgress?.progress) {
+                renderBookProgress(bookProgress.progress, booksList?.books || []);
+            } else {
+                el('bookProgressList').textContent = '暂时无法读取阅读位置，请稍后刷新。';
+            }
 
             // 最近活动
-            renderActivityList(stats.recentActivities || []);
+            const activities = stats.recentActivities || [];
+            el('past-activity').hidden = !activities.length;
+            renderActivityList(activities);
         }
 
         function renderBookProgress(progress, books) {
             const box = document.getElementById('bookProgressList');
             if (!box) return;
             box.innerHTML = '';
-            const titles = new Map((books || []).map(b => [b.id, b.title || b.id]));
+            const byId = new Map(books.map(book => [book.id, book]));
             const ids = Object.keys(progress || {});
             if (ids.length === 0) {
                 box.innerHTML = '<div class="muted-note">孩子还没读过任何书</div>';
                 return;
             }
             ids.sort((a, b) => (progress[b].last_open_ts || 0) - (progress[a].last_open_ts || 0));
-            for (const id of ids.slice(0, 8)) {
-                const p = progress[id];
-                const li = document.createElement('div');
-                li.className = 'book-progress-item';
-                li.innerHTML = `
-                    <div class="book-progress-title">${titles.get(id) || id}</div>
-                    <div class="book-progress-meta">📍 第 ${p.chapter_idx + 1} 章 · 第 ${p.sentence_idx + 1} 句</div>`;
-                box.appendChild(li);
+            const extra = document.createElement('details');
+            if (ids.length > 3) {
+                const summary = document.createElement('summary');
+                summary.textContent = '其余 ' + (ids.length - 3) + ' 本';
+                extra.appendChild(summary);
             }
+            ids.forEach((id, i) => {
+                const p = progress[id];
+                const book = byId.get(id);
+                const percent = ReadingPosition.percent(book, p);
+                const row = document.createElement('div');
+                row.className = 'book-progress-item';
+                const title = escapeHtml(book?.title || id);
+                row.innerHTML = `
+                    <strong>${title}</strong>
+                    <span>第 ${Number(p.chapter_idx) + 1} 章 · 第 ${Number(p.sentence_idx) + 1} 句</span>`;
+                if (percent !== null) {
+                    const track = document.createElement('progress');
+                    track.setAttribute('aria-label', (book?.title || id) + ' 阅读进度');
+                    track.max = 100;
+                    track.value = percent;
+                    const value = document.createElement('b');
+                    value.textContent = percent + '%';
+                    row.append(track, value);
+                }
+                (i < 3 ? box : extra).appendChild(row);
+            });
+            if (ids.length > 3) box.appendChild(extra);
         }
 
         function renderVocabBar(dist, total) {
@@ -390,13 +438,13 @@
         function renderActivityList(activities) {
             const list = el('activityList');
             list.innerHTML = '';
-            const data = activities.length > 0 ? activities.slice(0, 10) : [null];
+            const data = activities.slice(0, 10);
             for (const act of data) {
                 const li = document.createElement('li');
                 li.className = 'activity-item';
                 const icon = document.createElement('div');
                 icon.className = 'icon';
-                icon.innerHTML = act?.icon || '<span class="ico ico-book" aria-hidden="true"></span>';
+                icon.innerHTML = '<span class="ico ico-book" aria-hidden="true"></span>';
                 const info = document.createElement('div');
                 info.className = 'info';
                 const title = document.createElement('div');
@@ -416,47 +464,6 @@
                     li.appendChild(dur);
                 }
                 list.appendChild(li);
-            }
-        }
-
-        function renderWeeklyChart(weeklyMinutes) {
-            const days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-            const chart = el('weeklyChart');
-            chart.innerHTML = '';
-            const values = Object.values(weeklyMinutes).map(Number).filter(n => !isNaN(n));
-            // 一周全是 0 的时候,画七根 5% 的空柱子,家长看到的是
-            // 「150px 高的空白 + 几个小凸起」—— 像是坏了。
-            // 直接说一句话:这周还没有记录。
-            if (!values.length || values.every(v => v <= 0)) {
-                chart.classList.add('is-empty');
-                const empty = document.createElement('p');
-                empty.className = 'chart-empty';
-                empty.textContent = '近 7 天还没有时长记录，开始阅读或跟读后会显示在这里。';
-                chart.appendChild(empty);
-                return;
-            }
-            chart.classList.remove('is-empty');
-            const maxMinutes = Math.max(30, ...values);
-            const today = new Date().getDay();
-            const firstIndex = today; // 从六天前排到今天
-            const orderedDays = [...days.slice(firstIndex), ...days.slice(0, firstIndex)];
-            for (const day of orderedDays) {
-                const minutes = Number(weeklyMinutes[day] || 0);
-                const height = minutes > 0 ? (minutes / maxMinutes * 100) : 5;
-                const bar = document.createElement('div');
-                bar.className = 'chart-bar';
-                bar.style.height = height + '%';
-                const dayLabel = document.createElement('span');
-                dayLabel.className = 'day-label';
-                dayLabel.textContent = day;
-                bar.appendChild(dayLabel);
-                if (minutes > 0) {
-                    const timeLabel = document.createElement('span');
-                    timeLabel.className = 'time-label';
-                    timeLabel.textContent = minutes + 'm';
-                    bar.appendChild(timeLabel);
-                }
-                chart.appendChild(bar);
             }
         }
 

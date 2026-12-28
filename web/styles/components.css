@@ -719,3 +719,54 @@ body.kid-mode .kid-mode-toggle {
     box-shadow: 0 5px 16px rgba(0,0,0,.18);
 }
 .study-break button { flex: none; min-height: 44px; }
+
+/* 家长和孩子共用的近七天时长图。每一天整列都可以点按。 */
+.study-week { font-variant-numeric: tabular-nums; }
+.study-week.is-empty { color: var(--text-secondary); line-height: 1.8; padding-block: 8px; }
+.week-summary {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: baseline;
+    font-size: var(--text-sm);
+    color: var(--text-secondary);
+}
+.week-summary strong { font-size: 21px; color: var(--text-primary); }
+.week-bars {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    margin-top: 14px;
+    background: linear-gradient(to top, transparent 29px, var(--rule) 29px 30px, transparent 30px);
+}
+.week-day {
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--text-secondary);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+}
+.week-day .bar {
+    width: min(56%, 40px);
+    margin-top: 4px;
+    background: color-mix(in srgb, var(--color-primary) 60%, var(--bg-card));
+    border-radius: 6px 6px 0 0;
+}
+.week-label { padding-top: 8px; }
+.week-day:hover { background: var(--tint-primary); }
+.week-day[aria-pressed="true"] { color: var(--primary-fill); font-weight: 650; }
+.week-day[aria-pressed="true"] .bar { background: var(--primary-fill); }
+.week-day:focus-visible { outline: 2px solid var(--primary-fill); }
+.week-detail {
+    margin-top: 12px;
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+    text-align: center;
+}

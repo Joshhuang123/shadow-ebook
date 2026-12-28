@@ -109,6 +109,9 @@
 
         // 显示书籍列表
         async function showBookList() {
+            setQuietReading(false);
+            const nav = document.querySelector('.learning-nav');
+            if (nav) nav.inert = false;
             openRequest++;
             const saving = flushProgress();
             if (isRecording) stopRecording();
@@ -121,6 +124,8 @@
 
         // 显示阅读器
         function showReader() {
+            const nav = document.querySelector('.learning-nav');
+            if (nav) nav.inert = true;
             initFontSize();
             document.getElementById('book-list-page').classList.add('hidden');
             document.getElementById('reader-page').classList.add('active');
@@ -162,6 +167,25 @@
         const isWideSidebar = () => (typeof window.matchMedia === 'function')
             && window.matchMedia(WIDE_SIDEBAR).matches;
 
+        // 专注只改变排版，保留章节、字号、朗读状态和宽屏侧栏偏好。
+        function setQuietReading(enabled) {
+            const page = document.getElementById('reader-page');
+            if (enabled && !isWideSidebar()) closeDrawer();
+            page.classList.toggle('quiet-reading', enabled);
+            document.getElementById('quiet-toggle').setAttribute('aria-pressed', String(enabled));
+            document.getElementById('quiet-label').textContent = enabled ? '退出专注' : '专注';
+            const active = page.querySelector('.sentence-item.active');
+            if (active) active.scrollIntoView({block: 'nearest'});
+        }
+
+        function toggleQuietReading() {
+            if (isRecording) {
+                setRecordHint('请先结束本次录音，再切换专注模式');
+                return;
+            }
+            setQuietReading(!document.getElementById('reader-page').classList.contains('quiet-reading'));
+        }
+
         function toggleSidebar() {
             const drawer = document.getElementById('sidebar');
             const page = document.getElementById('reader-page');
@@ -179,6 +203,7 @@
 
             const open = drawer.classList.toggle('open');
             scrim.classList.toggle('open', open);
+            syncSidebarButton(false);
             // 键盘可达:抽屉开着时 Esc 关闭
             if (open) document.addEventListener('keydown', escCloseDrawer);
             else document.removeEventListener('keydown', escCloseDrawer);
@@ -355,25 +380,6 @@
             return ['unknown', '未评估'];
         }
 
-        // 进度 = 读过的句子数 / 全书总句数。
-        // 不用「章数比」,因为各章长短差很多(有的 8 句有的 15 句),按章算会失真。
-        // 当前这句算已读(+1),否则孩子读完整本书的最后一句,进度条停在 99%,永远满不了。
-        //
-        // 越界:句子数按全书 clamp 到 0~100。chapter_idx 超出实际章节数只可能是
-        // 书被重新导入后章节变少,此时「已读完」比「刚开始」更接近事实。
-        function computeProgress(book, p) {
-            if (!p) return 0;
-            const counts = book.chapter_sentences || [];
-            const total = counts.reduce((a, b) => a + b, 0);
-            if (total <= 0) return 0;
-
-            const before = counts.slice(0, p.chapter_idx).reduce((a, b) => a + b, 0);
-            const inChapter = counts[p.chapter_idx] || 0;
-            const read = before + Math.min((p.sentence_idx || 0) + 1, inChapter);
-
-            return Math.max(0, Math.min(100, Math.round((read / total) * 100)));
-        }
-
         function renderContinueCard(book, p) {
             const card = document.getElementById('continue-card');
             if (!book || !p) { card.hidden = true; return; }
@@ -383,7 +389,7 @@
             document.getElementById('continue-author').textContent = book.author || '';
             const cc = document.getElementById('continue-cover');
             cc.innerHTML = coverContent(book);
-            const percent = computeProgress(book, p);
+            const percent = ReadingPosition.percent(book, p) ?? 0;
             document.getElementById('continue-fill').style.width = percent + '%';
             document.getElementById('continue-pos').textContent =
                 `第 ${(p.chapter_idx || 0) + 1} 章 · 第 ${(p.sentence_idx || 0) + 1} 句　${percent}%`;
@@ -393,7 +399,7 @@
 
         function shelfCardHtml(book, p, canDelete) {
             const [cls, label] = levelTag(book);
-            const pct = computeProgress(book, p);
+            const pct = ReadingPosition.percent(book, p) ?? 0;
             const pos = p ? `已读 ${pct}%` : `共 ${book.chapters} 章`;
             return `
                 <div class="shelf-card">
@@ -1761,7 +1767,10 @@
             // 更新进度。顶栏右侧 N / M 就是「孩子第一眼要知道读到哪了」。
             const total = sentences.length;
             const current = currentSentenceIndex + 1;
-            const percent = total > 0 ? Math.round((currentSentenceIndex / total) * 100) : 0;
+            const percent = ReadingPosition.ratio(current, total);
+            const track = document.getElementById('reader-progress');
+            track.setAttribute('aria-valuenow', String(percent));
+            track.setAttribute('aria-valuetext', `第 ${current} 句，共 ${total} 句，${percent}%`);
             document.getElementById('progress-fill').style.width = percent + '%';
             document.getElementById('reader-pos').textContent = `${current} / ${total}`;
             const chEl = document.getElementById('reader-chapter');
@@ -1850,6 +1859,11 @@
         // 整页翻页交给底栏那两个按钮,那里写的就是「上一页 / 下一页」。
         document.addEventListener('keydown', (e) => {
             if (document.getElementById('reader-page').classList.contains('active')) {
+                if (e.target?.closest?.('input, textarea, select, [contenteditable]')) return;
+                if (e.key === 'Escape' && document.getElementById('reader-page').classList.contains('quiet-reading')) {
+                    setQuietReading(false);
+                    return;
+                }
                 if (e.key === 'ArrowLeft') {
                     prevSentence();
                 }
@@ -1865,6 +1879,7 @@
                     nextPage();
                 }
                 else if (e.key === ' ' || e.key === 'Enter') {
+                    if (e.target?.closest?.('button, a')) return;
                     e.preventDefault();
                     playCurrentSentence();
                 }

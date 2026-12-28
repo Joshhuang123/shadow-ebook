@@ -1316,4 +1316,6 @@
                 .then(() => console.log('SW registered'))
                 .catch(err => console.log('SW registration failed:', err));
         }
-    
+
+        // 从学习统计直接进入复习队列。
+        if (location.hash === '#review') showVocabReview();

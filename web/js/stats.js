@@ -277,165 +277,58 @@
             shadowReport({ stats: {vocabLevel: stats.vocabLevel} });
         }
 
-        // 格式化时间
-        function formatTime(seconds) {
-            if (seconds < 60) return seconds + '秒';
-            if (seconds < 3600) return Math.round(seconds / 60) + '分钟';
-            const hours = Math.floor(seconds / 3600);
-            const mins = Math.round((seconds % 3600) / 60);
-            return hours + '小时' + (mins > 0 ? mins + '分钟' : '');
-        }
-
-        // 渲染统计卡片
-        // 焦点(连续天数)单独渲染进 .streak-hero 大数字,这里只放其余的次要指标 ——
-        // 6 个等大卡片并排时孩子不知道该看哪个,现在焦点唯一。
         function renderStats(stats) {
-            const hero = document.getElementById('streak-value');
-            const note = document.getElementById('streak-note');
-            const heroCard = document.querySelector('.streak-hero');
-
-            if (hero) hero.textContent = stats.streakDays;
-            // 0 天不戴皇冠 —— 「连 0 天」不该看起来像在庆祝
-            if (heroCard) heroCard.classList.toggle('is-active', stats.streakDays > 0);
-            if (note) {
-                if (stats.streakDays >= 7) {
-                    note.textContent = '你真棒！继续保持！';
-                } else if (stats.streakDays > 0) {
-                    note.textContent = `已经坚持 ${stats.streakDays} 天,明天也来读一点点`;
-                } else {
-                    note.textContent = '今天读一点点,也算数';
-                }
-            }
-
+            const streak = StudyWeek.streak(stats);
+            document.getElementById('streak-value').textContent = streak;
+            const today = stats.dailyStudyTime[learningDay()] || 0;
+            document.getElementById('streak-note').textContent = today
+                ? '今天已学习 ' + StudyWeek.duration(today) : '今天从读一句开始吧。';
             const grid = document.getElementById('stats-grid');
-            grid.innerHTML = `
-                <div class="stat-card">
-                    <div class="stat-icon">⏱️</div>
-                    <div class="stat-value">${formatTime(stats.totalStudyTime)}</div>
-                    <div class="stat-label">本机学习时长</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon"><span class="ico ico-books" aria-hidden="true"></span></div>
-                    <div class="stat-value">${stats.wordsLearned}</div>
-                    <div class="stat-label">学习词汇</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon"><span class="ico ico-quote" aria-hidden="true"></span></div>
-                    <div class="stat-value">${stats.sentencesPracticed}</div>
-                    <div class="stat-label">跟读句子</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon"><span class="ico ico-check" aria-hidden="true"></span></div>
-                    <div class="stat-value">${stats.wordsMastered}</div>
-                    <div class="stat-label">掌握词汇</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon"><span class="ico ico-book" aria-hidden="true"></span></div>
-                    <div class="stat-value">${Object.values(stats.dailyStudyTime).filter(seconds => seconds > 0).length}</div>
-                    <div class="stat-label">本机学习天数</div>
-                </div>
-            `;
+            grid.replaceChildren();
+            const totals = [
+                ['累计时长', StudyWeek.duration(stats.totalStudyTime)],
+                ['学习天数', Object.values(stats.dailyStudyTime).filter(n => n > 0).length + ' 天'],
+                ['累计跟读', stats.sentencesPracticed + ' 次']
+            ];
+            for (const [label, value] of totals) {
+                const item = document.createElement('div');
+                const number = document.createElement('strong');
+                number.textContent = value;
+                item.append(label, number);
+                grid.appendChild(item);
+            }
         }
 
-        // 渲染柱状图
         function renderBarChart(stats) {
-            const chart = document.getElementById('time-chart');
-            const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-            const today = new Date();
-            const data = [];
-
-            // 获取近7天数据
-            for (let i = 6; i >= 0; i--) {
-                const date = new Date(today.getTime() - i * 86400000);
-                const dateStr = learningDay(date);
-                const dayName = days[date.getDay()];
-                const time = stats.dailyStudyTime[dateStr] || 0;
-                data.push({ date: dateStr, day: dayName, time });
-            }
-
-            const maxTime = Math.max(...data.map(d => d.time));
-            chart.classList.toggle('is-empty', !maxTime);
-            if (!maxTime) {
-                chart.textContent = '近 7 天还没有记录。读一会儿书，这里就会显示每天的学习时长。';
-                return;
-            }
-
-            chart.innerHTML = data.map(d => {
-                const height = d.time > 0 ? Math.max((d.time / maxTime) * 116, 5) : 0;
-                const isToday = d.date === learningDay(today);
-                return `
-                    <div class="bar-item">
-                        <div class="bar-value">${d.time ? formatTime(d.time) : '—'}</div>
-                        <div class="bar${isToday ? ' bar--today' : ''}" data-h="${height}"></div>
-                        <div class="bar-label">${isToday ? '今天' : d.day}</div>
-                    </div>
-                `;
-            }).join('');
-            // 高度走 CSSOM:模板里的 style="height:..." 会被 CSP 丢弃,图会全塌成一条线
-            chart.querySelectorAll('[data-h]').forEach(b => {
-                b.style.height = b.dataset.h + 'px';
-            });
+            StudyWeek.render(document.getElementById('time-chart'), stats);
         }
 
-        // 渲染掌握进度
         function renderProgress(stats) {
             const section = document.getElementById('progress-section');
-
-            // 计算各模块进度
-            const grammarKeys = Object.keys(stats.grammarProgress || {});
-            const grammarTotal = grammarKeys.reduce((sum, key) => {
-                const g = stats.grammarProgress[key];
-                return sum + (g.correct || 0);
-            }, 0);
-            const grammarMax = grammarKeys.reduce((sum, key) => sum + (stats.grammarProgress[key].total || 0), 0);
-
-            const wordProgress = stats.wordsMastered > 0
-                ? Math.min((stats.wordsMastered / stats.wordsLearned) * 100, 100)
-                : 0;
-
-            const grammarProgress = grammarMax > 0
-                ? Math.min((grammarTotal / grammarMax) * 100, 100)
-                : 0;
-
-            const speakingProgress = stats.sentencesPracticed > 0
-                ? Math.min(stats.sentencesPracticed / 100 * 100, 100)
-                : 0;
-
-            section.innerHTML = `
-                <div class="progress-item">
-                    <div class="progress-header">
-                        <span><span class="ico ico-pencil" aria-hidden="true"></span>词汇掌握</span>
-                        <span>${stats.wordsMastered} / ${stats.wordsLearned} 词</span>
-                    </div>
-                    <div class="progress-bar">
-                        <div class="progress-fill words" data-pct="${wordProgress}"></div>
-                    </div>
-                </div>
-                <div class="progress-item">
-                    <div class="progress-header">
-                        <span><span class="ico ico-quote" aria-hidden="true"></span>语法练习</span>
-                        <span>${grammarTotal} / ${grammarMax} 题</span>
-                    </div>
-                    <div class="progress-bar">
-                        <div class="progress-fill grammar" data-pct="${grammarProgress}"></div>
-                    </div>
-                </div>
-                <div class="progress-item">
-                    <div class="progress-header">
-                        <span><span class="ico ico-quote" aria-hidden="true"></span>跟读练习</span>
-                        <span>${stats.sentencesPracticed} 句</span>
-                    </div>
-                    <div class="progress-bar">
-                        <div class="progress-fill speaking" data-pct="${speakingProgress}"></div>
-                    </div>
-                </div>
-            `;
-
-            // 进度条宽度改用 CSSOM 设置:上面模板里的 style="width:..." 会被 CSP
-            // (style-src 'self') 丢弃,结果是三条 0 宽度的空槽。
-            section.querySelectorAll('[data-pct]').forEach(el => {
-                el.style.width = el.dataset.pct + '%';
-            });
+            section.replaceChildren();
+            const topics = Object.values(stats.grammarProgress || {});
+            const sum = field => topics.reduce((total, topic) => total + (Number(topic[field]) || 0), 0);
+            const entries = [
+                ['词汇掌握', stats.wordsMastered, stats.wordsLearned, '词', '/tutor#review', '去复习'],
+                ['语法答对', sum('correct'), sum('total'), '题', '/grammar', '练语法']
+            ];
+            for (const [label, count, total, unit, href, action] of entries) {
+                const row = document.createElement('div');
+                row.className = 'progress-item';
+                const text = document.createElement('span');
+                text.textContent = label;
+                const value = document.createElement('span');
+                value.textContent = total ? count + ' / ' + total + ' ' + unit : '暂无记录';
+                const bar = document.createElement('progress');
+                bar.max = total || 1;
+                bar.value = count || 0;
+                bar.setAttribute('aria-label', label);
+                const link = document.createElement('a');
+                link.href = href;
+                link.textContent = action + ' →';
+                row.append(text, value, link, bar);
+                section.appendChild(row);
+            }
         }
 
         // 初始化

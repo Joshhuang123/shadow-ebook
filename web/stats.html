@@ -40,25 +40,25 @@
         <div class="page-head">
             <p class="page-head-eyebrow"><span class="ico ico-chart" aria-hidden="true"></span>成长记录</p>
             <h1 class="page-head-title">学习统计</h1>
-            <p class="page-head-sub">记录你的每一步成长</p>
+            <p class="page-head-sub">时长和练习记录来自本机，联网后词汇进度与其他设备同步。</p>
         </div>
 
-        <!-- 这一页唯一的视觉焦点(照设计稿):连续学习天数大数字。
-             原来 6 个等大卡片并排,没有焦点 —— 违反 DESIGN.md「每页只能有一个视觉焦点」。 -->
-        <section class="streak-hero" aria-labelledby="streak-hero-label">
-            <div class="streak-hero-crown" aria-hidden="true"><span class="ico ico-fire ico--lg" aria-hidden="true"></span></div>
-            <div class="streak-hero-value" id="streak-value">0</div>
-            <h2 class="streak-hero-label" id="streak-hero-label">连续学习天数</h2>
-            <p class="streak-hero-note" id="streak-note">今天读一点点,也算数</p>
-        </section>
-
-        <!-- 学习时长图表 -->
-        <div class="chart-section">
-            <div class="section-title"><span class="ico ico-trend" aria-hidden="true"></span>近7天学习时长</div>
-            <div class="bar-chart" id="time-chart">
-                <!-- 动态填充 -->
+        <section class="week-view" aria-label="本机学习概览">
+            <div class="streak-hero">
+                <h2><span class="ico ico-fire" aria-hidden="true"></span>连续学习</h2>
+                <div class="streak-line"><strong id="streak-value">0</strong> 天</div>
+                <p id="streak-note"></p>
             </div>
-        </div>
+            <div class="week-plot">
+                <h2>近 7 天学习时长 <small>分钟</small></h2>
+                <div class="study-week" id="time-chart"></div>
+            </div>
+        </section>
+        <div class="stats-grid" id="stats-grid"></div>
+        <section class="chart-section">
+            <h2 class="section-title"><span class="ico ico-target" aria-hidden="true"></span>我的练习</h2>
+            <div class="progress-section" id="progress-section"></div>
+        </section>
 
         <!-- 词汇量测试 -->
         <div class="chart-section" id="vocab-test-section">
@@ -101,25 +101,13 @@
             <button class="btn btn-secondary" data-action="retestVocab">重新测试</button>
         </div>
 
-        <!-- 其余指标:降级成紧凑小卡,只作背景信息,不再和上面的焦点抢注意力 -->
-        <div class="stats-grid stats-grid--minor" id="stats-grid">
-            <!-- 动态填充 -->
-        </div>
-
-        <!-- 掌握进度 -->
-        <div class="chart-section">
-            <div class="section-title"><span class="ico ico-target" aria-hidden="true"></span>掌握进度</div>
-            <div class="progress-section" id="progress-section">
-                <!-- 动态填充 -->
-            </div>
-        </div>
-
         <!-- 重置按钮 -->
         <div class="reset-actions">
             <a class="reset-btn" href="/parent">家长管理学习记录</a>
         </div>
     </div>
 
+    <script src="/js/study-week.js"></script>
     <script src="/js/stats.js"></script>
 </body>
 </html>

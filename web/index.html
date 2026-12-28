@@ -169,9 +169,12 @@
                     <div class="reader-chapter" id="reader-chapter">第 1 章</div>
                 </div>
                 <div class="reader-pos" id="reader-pos">1 / 1</div>
+                <button type="button" id="quiet-toggle" data-action="toggleQuietReading" aria-pressed="false">
+                    <span class="ico ico-book" aria-hidden="true"></span><span id="quiet-label">专注</span>
+                </button>
             </header>
 
-            <div class="reader-progress">
+            <div class="reader-progress" id="reader-progress" role="progressbar" aria-label="全书阅读位置" aria-valuemin="0" aria-valuemax="100">
                 <div class="reader-progress-fill" id="progress-fill"></div>
             </div>
 

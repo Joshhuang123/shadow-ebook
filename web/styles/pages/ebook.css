@@ -1138,7 +1138,7 @@
             /* 必须高于 .top-nav 的 z-index:100,否则导航会压在阅读器上面,
                顶栏的「书名 · 章节 · N/M」直接被吃掉。 */
             z-index: 200;
-            grid-template-rows: auto auto 1fr auto;
+            grid-template-rows: auto auto minmax(0, 1fr) auto;
             grid-template-areas: "bar" "prog" "stage" "foot";
             animation: fadeIn 0.3s ease;
         }
@@ -1234,6 +1234,7 @@
         /* --- 进度条:顶栏下沿的一根细线,末端带一个小圆点 --- */
         .reader-progress {
             grid-area: prog;
+            margin-right: var(--progress-inset, 0px);
             height: 3px;
             background: var(--rule);
         }
@@ -1264,7 +1265,7 @@
             overflow-y: auto;
             display: flex;
             flex-direction: column;
-            justify-content: center;
+            justify-content: safe center;
             align-items: center;
             padding: var(--space-7) var(--space-5) var(--space-6);
             gap: var(--space-4);
@@ -2709,4 +2710,51 @@
     margin-block: 1rem;
     line-height: 1.6;
     overflow-wrap: anywhere;
+}
+
+#quiet-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    gap: 6px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--rule-strong);
+    padding: 0 12px;
+    background: transparent;
+    font: 500 14px var(--font-ui);
+    color: var(--text-secondary);
+    cursor: pointer;
+    white-space: nowrap;
+}
+#quiet-toggle:is(:hover,[aria-pressed="true"]) { background: var(--tint-primary); color: var(--primary-fill); }
+#quiet-toggle .ico { margin: 0; }
+.reader-page.quiet-reading :is(.reader-drawer, .drawer-scrim, .density-hint, .reader-hint, .reader-foot-right, .font-stepper) {
+    display: none;
+}
+.reader-page.quiet-reading :is(.reader-bar, .reader-stage, .reader-foot) {
+    padding-inline: clamp(12px, 4vw, 48px);
+}
+.reader-page.quiet-reading .reader-stage { justify-content: safe center; }
+.reader-page.quiet-reading .reading-column { margin: 0 auto; flex: none; }
+.quiet-reading.mode-book .reading-column { max-width: 32em; line-height: 1.95; }
+.reader-page.quiet-reading .reader-foot {
+    display: flex;
+    justify-content: center;
+    gap: clamp(8px, 3vw, 30px);
+    border-top-color: transparent;
+    background: transparent;
+}
+.quiet-reading .read-cluster { justify-content: flex-start; }
+@media (min-width: 1000px) {
+    .reader-page:not(.side-collapsed):not(.quiet-reading) { --progress-inset: var(--drawer-w); }
+}
+@media (max-width: 600px) {
+    .reader-bar { gap: 8px; }
+    .reader-back { padding-inline: 0; }
+    #quiet-toggle { padding: 0 8px; }
+    #quiet-toggle .ico { display: none; }
+    .reader-pos { font-size: 11px; padding-inline: 6px; letter-spacing: 0; }
+    .quiet-reading .read-aloud { min-width: 0; padding-inline: 12px; white-space: nowrap; }
+    .quiet-reading .read-alone { min-width: 44px; padding-inline: 8px; }
 }

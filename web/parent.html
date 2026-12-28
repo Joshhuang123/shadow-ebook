@@ -67,390 +67,393 @@
 
         <!-- Dashboard Section -->
         <div id="dashboardSection" class="hidden">
-            <!-- 扉页式页头:和其它页同一套(小标签 + 衬线大标题 + 一根线) -->
-            <header class="page-head">
-                <p class="page-head-eyebrow"><span class="ico ico-user" aria-hidden="true"></span>家长</p>
-                <h1 class="page-head-title">学习面板</h1>
-                <p class="page-head-sub">孩子的阅读记录、练习数据,以及这台设备上的设置</p>
+            <header class="parent-heading">
+                <h1>学习面板</h1>
+                <span>已同步的多设备记录</span>
             </header>
-
-            <!-- Overview Stats -->
-            <div class="card">
-                <div class="card-title"><span class="ico ico-chart" aria-hidden="true"></span>学习概览</div>
-                <div class="stats-grid">
-                    <div class="stat-card">
-                        <div class="icon"><span class="ico ico-books" aria-hidden="true"></span></div>
-                        <div class="value" id="totalBooks">0</div>
-                        <div class="label">阅读书籍</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="icon"><span class="ico ico-clock" aria-hidden="true"></span></div>
-                        <div class="value" id="totalMinutes">0</div>
-                        <div class="label">总学习分钟</div>
-                    </div>
-                    <div class="stat-card success">
-                        <div class="icon"><span class="ico ico-fire" aria-hidden="true"></span></div>
-                        <div class="value" id="streakDays">0</div>
-                        <div class="label">连续学习天数</div>
-                    </div>
-                    <div class="stat-card warning">
-                        <div class="icon"><span class="ico ico-pencil" aria-hidden="true"></span></div>
-                        <div class="value" id="newWords">0</div>
-                        <div class="label">新学单词</div>
-                    </div>
-                </div>
+            <div class="parent-tabs" role="tablist" aria-label="家长中心栏目">
+                <button type="button" role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="true" tabindex="0">学习概览</button>
+                <button type="button" role="tab" id="tab-skills" aria-controls="panel-skills" aria-selected="false" tabindex="-1">能力分析</button>
+                <button type="button" role="tab" id="tab-child" aria-controls="panel-child" aria-selected="false" tabindex="-1">孩子设置</button>
+                <button type="button" role="tab" id="tab-system" aria-controls="panel-system" aria-selected="false" tabindex="-1">系统管理</button>
             </div>
-
-            <!-- Weekly Activity Chart -->
-            <div class="card">
-                <div class="card-title"><span class="ico ico-trend" aria-hidden="true"></span>近 7 天学习时长</div>
-                <div class="activity-chart" id="weeklyChart">
-                    <!-- 动态生成 -->
-                </div>
-            </div>
-
-            <!-- Recent Activity -->
-            <div class="card">
-                <div class="card-title"><span class="ico ico-clock" aria-hidden="true"></span>最近活动</div>
-                <ul class="activity-list" id="activityList">
-                    <li class="activity-item">
-                        <div class="icon"><span class="ico ico-book" aria-hidden="true"></span></div>
-                        <div class="info">
-                            <div class="title">暂无活动记录</div>
-                            <div class="time">开始学习后显示</div>
+            <div id="parent-notice" role="status" hidden></div>
+            <section class="parent-panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+                <!-- Overview Stats -->
+                <div class="card overview-counts">
+                    <div class="card-title"><span class="ico ico-chart" aria-hidden="true"></span>累计记录</div>
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="icon"><span class="ico ico-books" aria-hidden="true"></span></div>
+                            <div class="value" id="totalBooks">0</div>
+                            <div class="label">阅读书籍</div>
                         </div>
-                    </li>
-                </ul>
-            </div>
-
-            <!-- Vocabulary Progress -->
-            <div class="card">
-                <div class="card-title"><span class="ico ico-pencil" aria-hidden="true"></span>词汇进度</div>
-                <div class="vocab-progress">
-                    <div class="vocab-bar" id="vocabBar">
-                    </div>
-                    <div class="vocab-legend">
-                        <div class="item"><div class="dot dot--learning"></div>学习中</div>
-                        <div class="item"><div class="dot dot--practicing"></div>练习中</div>
-                        <div class="item"><div class="dot dot--familiar"></div>熟悉</div>
-                        <div class="item"><div class="dot dot--mastered"></div>已掌握</div>
-                    </div>
-                </div>
-                <div class="stats-grid stats-grid--spaced">
-                    <div class="stat-card warning">
-                        <div class="value" id="vocabLearning">0</div>
-                        <div class="label">学习中</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="value" id="vocabPracticing">0</div>
-                        <div class="label">练习中</div>
-                    </div>
-                    <div class="stat-card success">
-                        <div class="value" id="vocabFamiliar">0</div>
-                        <div class="label">熟悉</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="value" id="vocabMastered">0</div>
-                        <div class="label">已掌握</div>
-                    </div>
-                </div>
-                <!-- R12: 今日到期复习数 -->
-                <div class="due-banner">
-                    <span><span class="ico ico-repeat" aria-hidden="true"></span>今日待复习</span>
-                    <span id="vocabDueNow">0</span>
-                </div>
-            </div>
-
-            <!-- 孩子档案:决定每页放几句 -->
-            <div class="card">
-                <div class="card-title"><span class="ico ico-user" aria-hidden="true"></span>孩子档案</div>
-                <p class="profile-desc">
-                    填一次,以后所有书自动按「这本书比孩子难多少」决定每页句数。
-                    不知道蓝思值就选一个大致的档,随时能改。
-                </p>
-                <div class="settings-group">
-                    <div class="setting-item">
-                        <div>
-                            <div class="label">昵称</div>
-                            <div class="desc">只用来在阅读器上显示「每页 N 句 · 小明 600L」</div>
+                        <div class="stat-card">
+                            <div class="icon"><span class="ico ico-clock" aria-hidden="true"></span></div>
+                            <div class="value" id="totalMinutes">0</div>
+                            <div class="label">总学习分钟</div>
                         </div>
-                        <input type="text" id="childName" maxlength="20" placeholder="小明">
-                    </div>
-                    <div class="setting-item">
-                        <div>
-                            <div class="label">年龄</div>
-                            <div class="desc">用于统计,不影响每页句数</div>
+                        <div class="stat-card success">
+                            <div class="icon"><span class="ico ico-fire" aria-hidden="true"></span></div>
+                            <div class="value" id="streakDays">0</div>
+                            <div class="label">连续学习天数</div>
                         </div>
-                        <div class="time-input">
-                            <input type="number" id="childAge" min="3" max="18" placeholder="8">
-                            <span>岁</span>
+                        <div class="stat-card warning">
+                            <div class="icon"><span class="ico ico-pencil" aria-hidden="true"></span></div>
+                            <div class="value" id="newWords">0</div>
+                            <div class="label">新学单词</div>
                         </div>
                     </div>
-                    <div class="setting-item profile-lexile">
-                        <div>
-                            <div class="label">目标蓝思值</div>
-                            <div class="desc">阅读测评给出的数值(如 600L)。留空则按默认 600 估</div>
+                </div>
+                <div class="card week-card">
+                    <div class="card-title"><span class="ico ico-trend" aria-hidden="true"></span>近 7 天学习时长 <small>分钟</small></div>
+                    <div class="study-week" id="weeklyChart"></div>
+                </div>
+                <!-- R12: 阅读进度 -->
+                <div class="card">
+                    <div class="card-title"><span class="ico ico-book" aria-hidden="true"></span>阅读进度</div>
+                    <div id="bookProgressList"></div>
+                </div>
+                <!-- Recent Activity -->
+                <div class="card" id="past-activity" hidden>
+                    <div class="card-title"><span class="ico ico-clock" aria-hidden="true"></span>最近活动</div>
+                    <ul class="activity-list" id="activityList">
+                        <li class="activity-item">
+                            <div class="icon"><span class="ico ico-book" aria-hidden="true"></span></div>
+                            <div class="info">
+                                <div class="title">暂无活动记录</div>
+                                <div class="time">开始学习后显示</div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </section>
+            <section class="parent-panel" id="panel-skills" role="tabpanel" aria-labelledby="tab-skills" hidden>
+                <!-- Vocabulary Progress -->
+                <div class="card">
+                    <div class="card-title"><span class="ico ico-pencil" aria-hidden="true"></span>词汇进度</div>
+                    <div class="vocab-progress">
+                        <div class="vocab-bar" id="vocabBar">
                         </div>
-                        <div class="time-input">
-                            <input type="number" id="childLexile" min="0" max="2000" step="10" placeholder="600">
-                            <span>L</span>
+                        <div class="vocab-legend">
+                            <div class="item"><div class="dot dot--learning"></div>学习中</div>
+                            <div class="item"><div class="dot dot--practicing"></div>练习中</div>
+                            <div class="item"><div class="dot dot--familiar"></div>熟悉</div>
+                            <div class="item"><div class="dot dot--mastered"></div>已掌握</div>
                         </div>
                     </div>
-                    <div class="lexile-presets" id="lexilePresets">
-                        <button class="btn-preset" data-action="pickLexile" data-arg="350">入门</button>
-                        <button class="btn-preset" data-action="pickLexile" data-arg="600">初级</button>
-                        <button class="btn-preset" data-action="pickLexile" data-arg="850">中级</button>
-                        <button class="btn-preset" data-action="pickLexile" data-arg="1100">高级</button>
-                    </div>
-                    <div class="profile-preview" id="profilePreview"></div>
-                    <button class="btn btn-primary" id="saveChildProfile" data-action="saveChildProfile">保存档案</button>
-                </div>
-            </div>
-
-            <!-- R12: 阅读进度 -->
-            <div class="card">
-                <div class="card-title"><span class="ico ico-book" aria-hidden="true"></span>阅读进度</div>
-                <div id="bookProgressList"></div>
-            </div>
-
-            <!-- 知识图谱:孩子卡在哪一层 -->
-            <div class="card">
-                <div class="card-title"><span class="ico ico-layers" aria-hidden="true"></span>知识点顺序</div>
-                <p class="kg-hint">语法点不是按难度排的，是按<strong>前置依赖</strong>排的。
-                   卡住孩子的通常不是「这个太难」，而是「前面那个还没会」。</p>
-
-                <!-- 换个参照系:按考试考纲看,该练哪些点、缺哪些前置。
-                     小托福 / 剑桥通用五级的官方考纲是版权材料、没有开放数据集,
-                     这里映射到本项目已验证的 24 个 KET/PET 点(见 docs/KG.md)。 -->
-                <div class="kg-exam-picker">
-                    <span class="kg-exam-label">按考纲看</span>
-                    <select id="kgExamSelect" class="form-select kg-exam-select">
-                        <option value="">全部语法点(默认)</option>
-                    </select>
-                </div>
-                <div id="kgExamView" class="kg-list" hidden></div>
-
-                <div class="kg-mastery-summary" id="kgMasterySummary" hidden></div>
-
-                <!-- 音素层:跟读里哪些「音」还不稳。词级差异说「这个词读错了」,
-                     但 18254 个词没法练;下沉到音素才知道是 /f/ 还是 /tʃ/。 -->
-                <div class="kg-phoneme-block" id="kgPhonemeBlock" hidden>
-                    <div class="kg-subtitle">发音上还不稳的音(来自跟读)</div>
-                    <div id="kgPhonemeList" class="kg-list"></div>
-                </div>
-                <div id="kgPathList" class="kg-list">
-                    <div class="kg-empty">加载中…</div>
-                </div>
-                <div id="kgGapsList" class="kg-list"></div>
-            </div>
-
-            <!-- 书导不进来?多半是 DRM。这张卡回答家长最常问的那个问题。 -->
-            <div class="card" id="drmGuideCard">
-                <div class="card-title"><span class="ico ico-lock" aria-hidden="true"></span>书导不进来?多半是被加密了</div>
-                <p class="kg-hint">
-                    从图书馆借的书(OverDrive / Libby)、Kindle 买的大多带 <strong>DRM 加密</strong>:
-                    文件后缀是 <code>.epub</code>、结构也完全正常,但正文是加密的,
-                    任何自建阅读器都读不了 —— <strong>这不是操作问题,换台电脑也一样</strong>。
-                </p>
-                <div class="drm-sources">
-                    <div class="drm-source">
-                        <div class="drm-source-name">Standard Ebooks</div>
-                        <div class="drm-source-desc">公版名著,排版最干净,本来就是给电子墨水做的。全部无 DRM。</div>
-                        <a class="drm-source-link" href="https://standardebooks.org" target="_blank" rel="noopener">standardebooks.org</a>
-                    </div>
-                    <div class="drm-source">
-                        <div class="drm-source-name">Project Gutenberg</div>
-                        <div class="drm-source-desc">六万多本公版书,免费的,格式干净。儿童文学和经典都有。</div>
-                        <a class="drm-source-link" href="https://gutenberg.org" target="_blank" rel="noopener">gutenberg.org</a>
-                    </div>
-                    <div class="drm-source">
-                        <div class="drm-source-name">Internet Archive</div>
-                        <div class="drm-source-desc">扫描件存档,也有部分可下载的 EPUB。扫描版要先 OCR 才能读。</div>
-                        <a class="drm-source-link" href="https://archive.org" target="_blank" rel="noopener">archive.org</a>
-                    </div>
-                    <div class="drm-source">
-                        <div class="drm-source-name">Kindle 买的小说</div>
-                        <div class="drm-source-desc">2026 年起,亚马逊支持下载部分 Kindle 书的「无 DRM EPUB」;用「Send to Kindle」传 EPUB 也行。</div>
-                        <a class="drm-source-link" href="https://www.amazon.com" target="_blank" rel="noopener">amazon.com</a>
-                    </div>
-                </div>
-                <p class="kg-hint drm-foot">
-                    同一本书如果在上面这些地方有公版版,导那个就行 —— 内容一样,但没有锁。
-                </p>
-            </div>
-
-            <!-- 朗读声音:接自己的 TTS -->
-            <div class="card" id="ttsCard">
-                <div class="card-title"><span class="ico ico-speaker" aria-hidden="true"></span>朗读声音</div>
-                <p class="kg-hint">四种语音来源随便换：Mac 自带的系统语音（免费、离线、语速可调）、
-                   微软 Edge TTS（要联网，音色多）、你自己的语音服务
-                   （Piper / GPT-SoVITS / 任意 OpenAI 兼容接口），或者平板自己的声音。
-                   <strong>密钥只存在这台服务器上</strong>，不会发给平板。</p>
-
-                <div class="settings-group">
-                    <div class="setting-item">
-                        <div>
-                            <div class="label">语音来源</div>
-                            <div class="desc" id="ttsProviderDesc">读取中…</div>
+                    <div class="stats-grid stats-grid--spaced">
+                        <div class="stat-card warning">
+                            <div class="value" id="vocabLearning">0</div>
+                            <div class="label">学习中</div>
                         </div>
-                        <select id="ttsProvider" class="form-select">
-                            <option value="edge">微软 Edge TTS（需联网）</option>
-                            <option value="openai_compatible">自建服务（OpenAI 兼容）</option>
-                            <option value="macos_say">系统语音（Mac 自带，离线）</option>
-                            <option value="device">平板自带语音（完全离线）</option>
+                        <div class="stat-card">
+                            <div class="value" id="vocabPracticing">0</div>
+                            <div class="label">练习中</div>
+                        </div>
+                        <div class="stat-card success">
+                            <div class="value" id="vocabFamiliar">0</div>
+                            <div class="label">熟悉</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="value" id="vocabMastered">0</div>
+                            <div class="label">已掌握</div>
+                        </div>
+                    </div>
+                    <!-- R12: 今日到期复习数 -->
+                    <div class="due-banner">
+                        <span><span class="ico ico-repeat" aria-hidden="true"></span>今日待复习</span>
+                        <span id="vocabDueNow">0</span>
+                    </div>
+                </div>
+                <!-- 知识图谱:孩子卡在哪一层 -->
+                <div class="card">
+                    <div class="card-title"><span class="ico ico-layers" aria-hidden="true"></span>知识点顺序</div>
+                    <p class="kg-hint">语法点不是按难度排的，是按<strong>前置依赖</strong>排的。
+                       卡住孩子的通常不是「这个太难」，而是「前面那个还没会」。</p>
+
+                    <!-- 换个参照系:按考试考纲看,该练哪些点、缺哪些前置。
+                         小托福 / 剑桥通用五级的官方考纲是版权材料、没有开放数据集,
+                         这里映射到本项目已验证的 24 个 KET/PET 点(见 docs/KG.md)。 -->
+                    <div class="kg-exam-picker">
+                        <span class="kg-exam-label">按考纲看</span>
+                        <select id="kgExamSelect" class="form-select kg-exam-select">
+                            <option value="">全部语法点(默认)</option>
                         </select>
                     </div>
+                    <div id="kgExamView" class="kg-list" hidden></div>
 
-                    <div id="ttsCustomFields" hidden>
+                    <div class="kg-mastery-summary" id="kgMasterySummary" hidden></div>
+
+                    <!-- 音素层:跟读里哪些「音」还不稳。词级差异说「这个词读错了」,
+                         但 18254 个词没法练;下沉到音素才知道是 /f/ 还是 /tʃ/。 -->
+                    <div class="kg-phoneme-block" id="kgPhonemeBlock" hidden>
+                        <div class="kg-subtitle">发音上还不稳的音(来自跟读)</div>
+                        <div id="kgPhonemeList" class="kg-list"></div>
+                    </div>
+                    <div id="kgPathList" class="kg-list">
+                        <div class="kg-empty">加载中…</div>
+                    </div>
+                    <div id="kgGapsList" class="kg-list"></div>
+                </div>
+            </section>
+            <section class="parent-panel" id="panel-child" role="tabpanel" aria-labelledby="tab-child" hidden>
+                <!-- 孩子档案:决定每页放几句 -->
+                <div class="card">
+                    <div class="card-title"><span class="ico ico-user" aria-hidden="true"></span>孩子档案</div>
+                    <p class="profile-desc">
+                        填一次,以后所有书自动按「这本书比孩子难多少」决定每页句数。
+                        不知道蓝思值就选一个大致的档,随时能改。
+                    </p>
+                    <div class="settings-group">
                         <div class="setting-item">
                             <div>
-                                <div class="label">服务地址</div>
-                                <div class="desc">到 <code>/v1</code> 这一层即可，程序自己拼 <code>/audio/speech</code>。本地服务填局域网地址，例如 <code>http://192.168.1.10:8000/v1</code></div>
+                                <div class="label">昵称</div>
+                                <div class="desc">只用来在阅读器上显示「每页 N 句 · 小明 600L」</div>
                             </div>
-                            <input type="url" id="ttsBaseUrl" class="form-input" placeholder="http://192.168.1.10:8000/v1">
+                            <input type="text" id="childName" maxlength="20" placeholder="小明">
                         </div>
                         <div class="setting-item">
                             <div>
-                                <div class="label">API Key
-                                    <button class="link-btn" id="ttsClearKey" data-action="ttsClearKey" hidden>清除已保存的</button>
+                                <div class="label">年龄</div>
+                                <div class="desc">用于统计,不影响每页句数</div>
+                            </div>
+                            <div class="time-input">
+                                <input type="number" id="childAge" min="3" max="18" placeholder="8">
+                                <span>岁</span>
+                            </div>
+                        </div>
+                        <div class="setting-item profile-lexile">
+                            <div>
+                                <div class="label">目标蓝思值</div>
+                                <div class="desc">阅读测评给出的数值(如 600L)。留空则按默认 600 估</div>
+                            </div>
+                            <div class="time-input">
+                                <input type="number" id="childLexile" min="0" max="2000" step="10" placeholder="600">
+                                <span>L</span>
+                            </div>
+                        </div>
+                        <div class="lexile-presets" id="lexilePresets">
+                            <button class="btn-preset" data-action="pickLexile" data-arg="350">入门</button>
+                            <button class="btn-preset" data-action="pickLexile" data-arg="600">初级</button>
+                            <button class="btn-preset" data-action="pickLexile" data-arg="850">中级</button>
+                            <button class="btn-preset" data-action="pickLexile" data-arg="1100">高级</button>
+                        </div>
+                        <div class="profile-preview" id="profilePreview"></div>
+                        <button class="btn btn-primary" id="saveChildProfile" data-action="saveChildProfile">保存档案</button>
+                    </div>
+                </div>
+                    <div class="settings-group">
+                        <h4><span class="ico ico-clock" aria-hidden="true"></span>每日休息提醒</h4>
+
+                        <div class="setting-item time-limit-setting">
+                            <div>
+                                <div class="label">提醒时间</div>
+                                <div class="desc">按每台设备的活跃学习时间计算</div>
+                            </div>
+                            <div class="time-input">
+                                <input type="number" id="timeLimit" aria-label="每日提醒分钟数" required value="0" min="0" max="180">
+                                <span>分钟</span>
+                            </div>
+                        </div>
+
+                        <div class="setting-item">
+                            <div>
+                                <div class="label">启用提醒</div>
+                                <div class="desc">每天提醒一次，不强制锁屏</div>
+                            </div>
+                            <label class="toggle">
+                                <input type="checkbox" id="enableTimeLimit" aria-label="启用休息提醒">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <button type="button" class="btn btn-primary" id="save-limit">保存提醒</button>
+                        <span id="limit-status" role="status"></span>
+                    </div>
+            </section>
+            <section class="parent-panel" id="panel-system" role="tabpanel" aria-labelledby="tab-system" hidden>
+                <details class="parent-fold">
+                    <summary>家长密码</summary>
+                    <div class="settings-group">
+
+                        <div class="setting-item">
+                            <div>
+                                <div class="label">修改密码</div>
+                                <div class="desc">设置4位数字密码</div>
+                            </div>
+                            <button class="btn btn-secondary" data-action="showChangePwd">修改</button>
+                        </div>
+                    </div>
+                </details>
+                <details class="parent-fold">
+                    <summary>朗读声音</summary>
+                <!-- 朗读声音:接自己的 TTS -->
+                <div class="card" id="ttsCard">
+                    <p class="kg-hint">四种语音来源随便换：Mac 自带的系统语音（免费、离线、语速可调）、
+                       微软 Edge TTS（要联网，音色多）、你自己的语音服务
+                       （Piper / GPT-SoVITS / 任意 OpenAI 兼容接口），或者平板自己的声音。
+                       <strong>密钥只存在这台服务器上</strong>，不会发给平板。</p>
+
+                    <div class="settings-group">
+                        <div class="setting-item">
+                            <div>
+                                <div class="label">语音来源</div>
+                                <div class="desc" id="ttsProviderDesc">读取中…</div>
+                            </div>
+                            <select id="ttsProvider" class="form-select">
+                                <option value="edge">微软 Edge TTS（需联网）</option>
+                                <option value="openai_compatible">自建服务（OpenAI 兼容）</option>
+                                <option value="macos_say">系统语音（Mac 自带，离线）</option>
+                                <option value="device">平板自带语音（完全离线）</option>
+                            </select>
+                        </div>
+
+                        <div id="ttsCustomFields" hidden>
+                            <div class="setting-item">
+                                <div>
+                                    <div class="label">服务地址</div>
+                                    <div class="desc">到 <code>/v1</code> 这一层即可，程序自己拼 <code>/audio/speech</code>。本地服务填局域网地址，例如 <code>http://192.168.1.10:8000/v1</code></div>
                                 </div>
-                                <div class="desc">本地服务一般留空。<strong>留空 = 不修改</strong>已保存的密钥。</div>
+                                <input type="url" id="ttsBaseUrl" class="form-input" placeholder="http://192.168.1.10:8000/v1">
                             </div>
-                            <input type="password" id="ttsApiKey" class="form-input" placeholder="本地服务可留空" autocomplete="off">
+                            <div class="setting-item">
+                                <div>
+                                    <div class="label">API Key
+                                        <button class="link-btn" id="ttsClearKey" data-action="ttsClearKey" hidden>清除已保存的</button>
+                                    </div>
+                                    <div class="desc">本地服务一般留空。<strong>留空 = 不修改</strong>已保存的密钥。</div>
+                                </div>
+                                <input type="password" id="ttsApiKey" class="form-input" placeholder="本地服务可留空" autocomplete="off">
+                            </div>
+                            <div class="setting-item">
+                                <div>
+                                    <div class="label">模型名</div>
+                                    <div class="desc">OpenAI 官方是 <code>tts-1</code>；自建服务看它自己的文档</div>
+                                </div>
+                                <input type="text" id="ttsModel" class="form-input" placeholder="tts-1">
+                            </div>
                         </div>
+
+                        <div id="ttsMacFields" hidden>
+                            <div class="setting-item">
+                                <div>
+                                    <div class="label">系统音色</div>
+                                    <div class="desc">Mac 自带音色名，例如 <code>Samantha</code>、<code>Alex</code>、<code>Karen</code>。<br>在「系统设置 → 辅助功能 → 朗读内容」里可以下载更自然的增强音色。</div>
+                                </div>
+                                <input type="text" id="ttsSayVoice" class="form-input" placeholder="Samantha">
+                            </div>
+                            <div class="setting-item">
+                                <div>
+                                    <div class="label">语速</div>
+                                    <div class="desc">词/分钟。刚开始学英语的孩子建议 <strong>140~160</strong>，标准是 175。</div>
+                                </div>
+                                <input type="number" id="ttsSayRate" class="form-input" min="100" max="300" step="5" placeholder="160">
+                            </div>
+                        </div>
+
+                        <div id="ttsEdgeFields" hidden>
+                            <div class="setting-item">
+                                <div>
+                                    <div class="label">语速微调</div>
+                                    <div class="desc">在原速基础上加减，例如 <code>-10%</code> 慢一点、<code>+10%</code> 快一点。
+                                       刚开始学英语的孩子建议 <strong>-10%</strong>，跟读时更容易跟上。</div>
+                                </div>
+                                <input type="text" id="ttsEdgeRate" class="form-input" placeholder="+0%">
+                            </div>
+                        </div>
+
                         <div class="setting-item">
                             <div>
-                                <div class="label">模型名</div>
-                                <div class="desc">OpenAI 官方是 <code>tts-1</code>；自建服务看它自己的文档</div>
+                                <div class="label">音色</div>
+                                <div class="desc" id="ttsVoiceDesc">微软用 <code>en-US-AriaNeural</code> 这种名字；自建服务看它支持什么</div>
                             </div>
-                            <input type="text" id="ttsModel" class="form-input" placeholder="tts-1">
+                            <input type="text" id="ttsVoice" class="form-input" placeholder="en-US-AriaNeural">
                         </div>
                     </div>
 
-                    <div id="ttsMacFields" hidden>
-                        <div class="setting-item">
-                            <div>
-                                <div class="label">系统音色</div>
-                                <div class="desc">Mac 自带音色名，例如 <code>Samantha</code>、<code>Alex</code>、<code>Karen</code>。<br>在「系统设置 → 辅助功能 → 朗读内容」里可以下载更自然的增强音色。</div>
+                    <div class="tts-actions">
+                        <button class="btn btn-secondary" data-action="ttsTest">试听一句</button>
+                        <button class="btn btn-primary" data-action="ttsSave">保存</button>
+                        <button class="btn btn-secondary" data-action="ttsReset">恢复默认</button>
+                        <button class="btn btn-secondary" data-action="ttsClearCache">清空音频缓存</button>
+                    </div>
+                    <p class="tts-cache" id="ttsCacheInfo"></p>
+                    <p class="tts-status" id="ttsStatus"></p>
+                </div>
+                </details>
+                <details class="parent-fold">
+                    <summary>备份、导出与重置</summary>
+                    <div class="settings-group">
+                        <div class="export-buttons">
+                            <button class="btn btn-export" data-action="exportData" data-arg="json">
+                                <span class="ico ico-download" aria-hidden="true"></span>导出JSON
+                            </button>
+                            <button class="btn btn-export" data-action="exportData" data-arg="csv">
+                                <span class="ico ico-chart" aria-hidden="true"></span>导出CSV
+                            </button>
+                            <button class="btn btn-secondary" data-action="resetData">
+                                <span class="ico ico-trash" aria-hidden="true"></span>重置学习记录
+                            </button>
+                        </div>
+
+                        <!-- 备份和导出是同一类动作(都是把数据搬出去),所以放在一起。
+                             手动触发,不排定时:什么时候备一份由家长决定。
+                             含家长 PIN 哈希、全部书目和孩子的阅读进度,接口全部要 PIN。 -->
+                        <div class="backup-panel">
+                            <p class="profile-desc">
+                                书目、阅读进度、生词本、孩子档案都在这里。点一下把当前状态
+                                存一份,换电脑或重装系统时能整个搬回去。
+                            </p>
+                            <div class="backup-status" id="backupStatus">正在读取…</div>
+                            <div class="backup-actions">
+                                <button class="btn btn-primary" id="btnBackupNow" data-action="createBackup"><span class="ico ico-download" aria-hidden="true"></span>立即备份</button>
                             </div>
-                            <input type="text" id="ttsSayVoice" class="form-input" placeholder="Samantha">
-                        </div>
-                        <div class="setting-item">
-                            <div>
-                                <div class="label">语速</div>
-                                <div class="desc">词/分钟。刚开始学英语的孩子建议 <strong>140~160</strong>，标准是 175。</div>
-                            </div>
-                            <input type="number" id="ttsSayRate" class="form-input" min="100" max="300" step="5" placeholder="160">
+                            <div class="backup-list" id="backupList"></div>
                         </div>
                     </div>
-
-                    <div id="ttsEdgeFields" hidden>
-                        <div class="setting-item">
-                            <div>
-                                <div class="label">语速微调</div>
-                                <div class="desc">在原速基础上加减，例如 <code>-10%</code> 慢一点、<code>+10%</code> 快一点。
-                                   刚开始学英语的孩子建议 <strong>-10%</strong>，跟读时更容易跟上。</div>
-                            </div>
-                            <input type="text" id="ttsEdgeRate" class="form-input" placeholder="+0%">
+                </details>
+                <details class="parent-fold">
+                    <summary>导入书籍帮助</summary>
+                <!-- 书导不进来?多半是 DRM。这张卡回答家长最常问的那个问题。 -->
+                <div class="card" id="drmGuideCard">
+                    <p class="kg-hint">
+                        从图书馆借的书(OverDrive / Libby)、Kindle 买的大多带 <strong>DRM 加密</strong>:
+                        文件后缀是 <code>.epub</code>、结构也完全正常,但正文是加密的,
+                        任何自建阅读器都读不了 —— <strong>这不是操作问题,换台电脑也一样</strong>。
+                    </p>
+                    <div class="drm-sources">
+                        <div class="drm-source">
+                            <div class="drm-source-name">Standard Ebooks</div>
+                            <div class="drm-source-desc">公版名著,排版最干净,本来就是给电子墨水做的。全部无 DRM。</div>
+                            <a class="drm-source-link" href="https://standardebooks.org" target="_blank" rel="noopener">standardebooks.org</a>
+                        </div>
+                        <div class="drm-source">
+                            <div class="drm-source-name">Project Gutenberg</div>
+                            <div class="drm-source-desc">六万多本公版书,免费的,格式干净。儿童文学和经典都有。</div>
+                            <a class="drm-source-link" href="https://gutenberg.org" target="_blank" rel="noopener">gutenberg.org</a>
+                        </div>
+                        <div class="drm-source">
+                            <div class="drm-source-name">Internet Archive</div>
+                            <div class="drm-source-desc">扫描件存档,也有部分可下载的 EPUB。扫描版要先 OCR 才能读。</div>
+                            <a class="drm-source-link" href="https://archive.org" target="_blank" rel="noopener">archive.org</a>
+                        </div>
+                        <div class="drm-source">
+                            <div class="drm-source-name">Kindle 买的小说</div>
+                            <div class="drm-source-desc">2026 年起,亚马逊支持下载部分 Kindle 书的「无 DRM EPUB」;用「Send to Kindle」传 EPUB 也行。</div>
+                            <a class="drm-source-link" href="https://www.amazon.com" target="_blank" rel="noopener">amazon.com</a>
                         </div>
                     </div>
-
-                    <div class="setting-item">
-                        <div>
-                            <div class="label">音色</div>
-                            <div class="desc" id="ttsVoiceDesc">微软用 <code>en-US-AriaNeural</code> 这种名字；自建服务看它支持什么</div>
-                        </div>
-                        <input type="text" id="ttsVoice" class="form-input" placeholder="en-US-AriaNeural">
-                    </div>
+                    <p class="kg-hint drm-foot">
+                        同一本书如果在上面这些地方有公版版,导那个就行 —— 内容一样,但没有锁。
+                    </p>
                 </div>
-
-                <div class="tts-actions">
-                    <button class="btn btn-secondary" data-action="ttsTest">试听一句</button>
-                    <button class="btn btn-primary" data-action="ttsSave">保存</button>
-                    <button class="btn btn-secondary" data-action="ttsReset">恢复默认</button>
-                    <button class="btn btn-secondary" data-action="ttsClearCache">清空音频缓存</button>
-                </div>
-                <p class="tts-cache" id="ttsCacheInfo"></p>
-                <p class="tts-status" id="ttsStatus"></p>
-            </div>
-
-            <!-- Settings -->
-            <div class="card">
-                <div class="card-title"><span class="ico ico-gear" aria-hidden="true"></span>设置</div>
-                
-                <div class="settings-group">
-                    <h4><span class="ico ico-lock" aria-hidden="true"></span>安全设置</h4>
-                    
-                    <div class="setting-item">
-                        <div>
-                            <div class="label">修改密码</div>
-                            <div class="desc">设置4位数字密码</div>
-                        </div>
-                        <button class="btn btn-secondary" data-action="showChangePwd">修改</button>
-                    </div>
-                </div>
-
-                <div class="settings-group">
-                    <h4><span class="ico ico-clock" aria-hidden="true"></span>使用限制</h4>
-                    
-                    <div class="setting-item time-limit-setting">
-                        <div>
-                            <div class="label">每日休息提醒</div>
-                            <div class="desc">按每台设备的活跃学习时间计算</div>
-                        </div>
-                        <div class="time-input">
-                            <input type="number" id="timeLimit" aria-label="每日提醒分钟数" required value="0" min="0" max="180">
-                            <span>分钟</span>
-                        </div>
-                    </div>
-                    
-                    <div class="setting-item">
-                        <div>
-                            <div class="label">启用提醒</div>
-                            <div class="desc">每天提醒一次，不强制锁屏</div>
-                        </div>
-                        <label class="toggle">
-                            <input type="checkbox" id="enableTimeLimit" aria-label="启用休息提醒">
-                            <span class="slider"></span>
-                        </label>
-                    </div>
-                    <button type="button" class="btn btn-primary" id="save-limit">保存提醒</button>
-                    <span id="limit-status" role="status"></span>
-                </div>
-
-                <div class="settings-group">
-                    <h4>数据管理</h4>
-                    <div class="export-buttons">
-                        <button class="btn btn-export" data-action="exportData" data-arg="json">
-                            <span class="ico ico-download" aria-hidden="true"></span>导出JSON
-                        </button>
-                        <button class="btn btn-export" data-action="exportData" data-arg="csv">
-                            <span class="ico ico-chart" aria-hidden="true"></span>导出CSV
-                        </button>
-                        <button class="btn btn-secondary" data-action="resetData">
-                            <span class="ico ico-trash" aria-hidden="true"></span>重置学习记录
-                        </button>
-                    </div>
-
-                    <!-- 备份和导出是同一类动作(都是把数据搬出去),所以放在一起。
-                         手动触发,不排定时:什么时候备一份由家长决定。
-                         含家长 PIN 哈希、全部书目和孩子的阅读进度,接口全部要 PIN。 -->
-                    <div class="backup-panel">
-                        <p class="profile-desc">
-                            书目、阅读进度、生词本、孩子档案都在这里。点一下把当前状态
-                            存一份,换电脑或重装系统时能整个搬回去。
-                        </p>
-                        <div class="backup-status" id="backupStatus">正在读取…</div>
-                        <div class="backup-actions">
-                            <button class="btn btn-primary" id="btnBackupNow" data-action="createBackup"><span class="ico ico-download" aria-hidden="true"></span>立即备份</button>
-                        </div>
-                        <div class="backup-list" id="backupList"></div>
-                    </div>
-                </div>
-            </div>
+                </details>
+            </section>
         </div>
     </div>
 
+    <script src="/js/study-week.js"></script>
+    <script src="/js/reading-position.js"></script>
     <script src="/js/parent.js"></script>
 </body>
 </html>
