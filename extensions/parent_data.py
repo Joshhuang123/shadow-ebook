@@ -345,6 +345,35 @@ def calc_sentence_mastery(original_sec: float, recorded_sec: float) -> str:
 
 
 # === R12: 行级写路径 (孩子端热路径, 单行 UPSERT, 不再整表重写) ===
+def seed_reviews(items=None):
+    """兼容旧生词本。仅为缺少复习行的单词建档，不重置其他设备的进度。"""
+    from datetime import date, datetime
+    now = int(time.time() * 1000)
+    with learning.transaction() as conn:
+        if items is None:
+            items = _load_section('vocabulary', conn).get('newWords')
+        if not isinstance(items, list):
+            return
+        for item in items:
+            if not isinstance(item, dict) or not isinstance(item.get('word'), str):
+                continue
+            word = item['word'].strip().lower()
+            if not word:
+                continue
+            level = item.get('level')
+            level = min(3, max(0, level)) if type(level) is int else 0
+            due = now
+            try:
+                due = int(datetime.combine(date.fromisoformat(item.get('nextReview')),
+                                           datetime.min.time()).timestamp() * 1000)
+            except (ValueError, TypeError, OverflowError, OSError):
+                pass
+            conn.execute(
+                'INSERT OR IGNORE INTO vocab_reviews '
+                '(word, state, added_ts, next_review_ts, review_count, correct_count) '
+                'VALUES (?,?,?,?,?,?)', (word, _SRS_STATES[level], now, due, level, level))
+
+
 def _record_vocab_lookup(word: str) -> dict:
     """孩子查词: 标 lookedWords, 同时进 SRS learning 桶。
     老词已存在 → 不重置状态 (避免复习间隔被无限重置)。
@@ -679,6 +708,9 @@ def register_routes(app):
                         _save_section('stats', stats, conn, now)
                     _deep_merge(current, patch)
                     _save_section(section, current, conn, now)
+                    if section == 'vocabulary' and 'newWords' in patch:
+                        seed_reviews(payload[section]['newWords'])
+                        _invalidate_weak_words_cache()
         return jsonify({"success": True})
 
     @app.route('/api/child/profile', methods=['POST'])
@@ -748,7 +780,14 @@ def register_routes(app):
             return jsonify({"success": False, "error": f"上报过快, {retry} 秒后再试"}), 429
         body = request.json or {}
         word = str(body.get('word', '')).strip().lower()
-        correct = bool(body.get('correct'))
+        correct = body.get('correct')
+        if type(correct) is not bool:
+            return jsonify(success=False, error='请明确选择认识或不认识'), 400
+        if 'reviewCount' in body:
+            row = get_db().execute('SELECT review_count FROM vocab_reviews WHERE word=?',
+                                   (word.lower(),)).fetchone()
+            if row and row[0] != body['reviewCount']:
+                return jsonify(success=False, error='这个词已在其他设备复习，请刷新'), 409
         if not word:
             return jsonify({"success": False, "error": "word 为空"})
         r = _record_vocab_review(word, correct)
@@ -768,9 +807,12 @@ def register_routes(app):
             limit = 20
         limit = max(1, min(limit, 50))
         due = _get_due_reviews(limit=limit)
+        items = _load_section('vocabulary').get('newWords') or []
+        meanings = {item['word'].lower(): item.get('meaning') for item in items
+                    if isinstance(item, dict) and isinstance(item.get('word'), str)}
         return jsonify({
             "success": True,
-            "queue": [{"word": w, **r} for w, r in due],
+            "queue": [{"word": w, "meaning": meanings.get(w), **r} for w, r in due],
         })
 
     @app.route('/api/vocab/stats', methods=['GET'])

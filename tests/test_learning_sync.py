@@ -76,3 +76,19 @@ def test_stale_snapshot_cannot_decrease_counts_or_edit_profile(client):
                                               'settings': {'child': {'lexile': 250}}})
     assert parent_data.load_child_profile()['lexile'] == 450
     assert parent_data._load_parent_data()['stats']['sentencesPracticed'] == 4
+
+
+def test_shared_review_queue_respects_replays_and_legacy_dates(client):
+    data = {'vocabulary': {'newWords': [{'word': 'Garden', 'meaning': '花园'},
+                                        {'word': 'old', 'level': 2, 'nextReview': '2099-01-01'}]}}
+    client.post('/api/parent/data', json=data)
+    queue = client.get('/api/vocab/review-queue').json['queue']
+    assert [(x['word'], x['meaning']) for x in queue] == [('garden', '花园')]
+    review = {'word': 'garden', 'correct': True, 'reviewCount': 0}
+    for _ in range(2):
+        assert client.post('/api/vocab/review', json=review, headers={'X-Learning-Op':'one'}).json['success']
+    assert client.post('/api/vocab/review', json=review).status_code == 409
+    client.post('/api/parent/data', json=data)
+    assert not client.get('/api/vocab/review-queue').json['queue']
+    assert parent_data._load_parent_data()['vocabReviews']['garden']['review_count'] == 1
+    assert client.get('/api/vocab/stats').json['familiar'] == 1

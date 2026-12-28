@@ -90,9 +90,6 @@
             localStorage.setItem('ttsVoice', voice);
         }
 
-        // 艾宾浩斯复习间隔（天）
-        const REVIEW_INTERVALS = [1, 3, 7, 14, 30];
-
         // 复习数据
         let reviewQueue = [];
         let currentReviewIndex = 0;
@@ -1153,22 +1150,17 @@
                 })
                 .join('') || document.getElementById('modal-meanings').textContent.trim();
 
-            // 艾宾浩斯：明天复习
-            const tomorrow = new Date();
-            tomorrow.setDate(tomorrow.getDate() + 1);
-
             vocabulary.push({
                 word: currentWord,
                 meaning: meaning || '未找到释义',
                 book: bookData?.book || 'Unknown',
                 chapter: bookData?.chapters[currentChapterIndex]?.name || 'Unknown',
                 date: new Date().toLocaleDateString(),
-                nextReview: tomorrow.toISOString().split('T')[0],
-                level: 0
             });
 
             localStorage.setItem('vocabulary', JSON.stringify(vocabulary));
-            shadowReport({ vocabulary: { newWords: [vocabulary[vocabulary.length - 1]] } });
+            Promise.resolve(shadowReport({ vocabulary: { newWords: [vocabulary.at(-1)] } }))
+                .then(updateReviewReminder);
             updateVocabCount();
             renderVocabList();
             updateReviewReminder();
@@ -1201,28 +1193,17 @@
 
         // ========== 艾宾浩斯复习系统 ==========
 
-        // 获取需要复习的单词
-        function getWordsForReview() {
-            const today = new Date().toISOString().split('T')[0];
-            return vocabulary.filter(v => {
-                // 没有复习日期的单词需要复习
-                if (!v.nextReview) return true;
-                // 复习日期 <= 今天需要复习
-                if (v.nextReview <= today) return true;
-                return false;
-            });
-        }
-
-        // 更新复习提醒
-        function updateReviewReminder() {
-            const toReview = getWordsForReview();
+        async function updateReviewReminder() {
+            if (!window.ReviewStore) return;
+            const total = await ReviewStore.due();
+            if (total == null) return;
             const badge = document.getElementById('review-badge');
             const count = document.getElementById('review-count');
             const btn = document.getElementById('btn-start-review');
 
-            if (toReview.length > 0) {
+            if (total > 0) {
                 badge.classList.remove('hidden');
-                count.textContent = toReview.length;
+                count.textContent = total;
                 btn.style.display = 'block';
             } else {
                 badge.classList.add('hidden');
@@ -1231,8 +1212,13 @@
         }
 
         // 开始复习
-        function startReview() {
-            reviewQueue = getWordsForReview();
+        async function startReview() {
+            try {
+                reviewQueue = await ReviewStore.queue();
+            } catch {
+                showToast('暂时无法加载复习记录，联网后再试');
+                return;
+            }
             if (reviewQueue.length === 0) {
                 alert('暂无需要复习的单词！');
                 return;
@@ -1256,7 +1242,7 @@
             content.innerHTML = `
                 <div class="review-progress">${currentReviewIndex + 1} / ${reviewQueue.length}</div>
                 <div class="review-word">${escapeHtml(word.word)}</div>
-                <div class="review-meaning">${escapeHtml(word.meaning)}</div>
+                <div class="review-meaning">${escapeHtml(word.meaning || '试着回忆这个词的意思')}</div>
                 <div class="review-buttons">
                     <button class="review-btn wrong" data-action="reviewAnswer" data-arg="false">不认识</button>
                     <button class="review-btn correct" data-action="reviewAnswer" data-arg="true">认识 ✓</button>
@@ -1265,36 +1251,27 @@
         }
 
         // 复习答题
-        function reviewAnswer(correct) {
-            const word = reviewQueue[currentReviewIndex];
-
-            if (correct) {
-                reviewCorrect++;
-                // 答对了，提升复习间隔
-                word.level = (word.level || 0) + 1;
-                const intervalIndex = Math.min(word.level, REVIEW_INTERVALS.length - 1);
-                const days = REVIEW_INTERVALS[intervalIndex];
-                const next = new Date();
-                next.setDate(next.getDate() + days);
-                word.nextReview = next.toISOString().split('T')[0];
-            } else {
-                reviewWrong++;
-                // 答错了，重置间隔
-                word.level = 0;
-                const next = new Date();
-                next.setDate(next.getDate() + 1);
-                word.nextReview = next.toISOString().split('T')[0];
+        let answering = false;
+        async function reviewAnswer(correct) {
+            const item = reviewQueue[currentReviewIndex];
+            if (answering || !item) return;
+            answering = true;
+            try {
+                const result = await ReviewStore.answer(item, correct);
+                if (!result.success && !result.pending) {
+                    showToast(result.error || '请重新打开复习');
+                    closeReviewModal();
+                    return;
+                }
+                if (correct) reviewCorrect++;
+                else reviewWrong++;
+                currentReviewIndex++;
+                showReviewCard();
+            } finally {
+                answering = false;
             }
-
-            // 保存到 localStorage
-            localStorage.setItem('vocabulary', JSON.stringify(vocabulary));
-            shadowReport({ vocabulary: { newWords: vocabulary } });
-
-            currentReviewIndex++;
-            setTimeout(showReviewCard, 300);
         }
 
-        // 复习完成
         function showReviewDone() {
             const content = document.getElementById('review-content');
             const accuracy = reviewQueue.length > 0 ? Math.round((reviewCorrect / reviewQueue.length) * 100) : 0;
@@ -1320,7 +1297,7 @@
             `;
 
             // 更新统计
-            updateStats({ wordsMastered: reviewCorrect });
+            updateStats({});
             updateReviewReminder();
         }
 
@@ -2181,33 +2158,6 @@
             return { text: '多读几遍', class: 'try', color: '#C25B56' };
         }
 
-        // ========== 学习统计 ==========
-        // ========== 阅读理解题 ==========
-        // 示例阅读理解题目（实际应用中可以从后端加载）
-        const comprehensionQuestions = {
-            // 通用题目示例
-            'default': [
-                { q: "What is the main topic of this passage?", o: ["Adventure", "Cooking", "Sports", "Music"], a: 0 },
-                { q: "Who are the main characters mentioned?", o: ["The author and friends", "A family", "Students and teachers", "Not clearly mentioned"], a: 3 },
-                { q: "Where does the story take place?", o: ["In a city", "In a school", "Not clearly specified", "In a forest"], a: 2 },
-                { q: "What happened at the end of this chapter?", o: ["A surprise", "Characters reunited", "Not enough information", "A conflict"], a: 2 },
-                { q: "What can we learn from this passage?", o: ["Teamwork", "Courage", "Both are possible", "Neither"], a: 2 }
-            ]
-        };
-
-        let compQuestions = [];
-        let compIndex = 0;
-        let compCorrect = 0;
-
-        function showComprehensionModal() {
-            const bookId = currentBookId || 'default';
-            compQuestions = comprehensionQuestions[bookId] || comprehensionQuestions['default'];
-            compIndex = 0;
-            compCorrect = 0;
-            document.getElementById('comp-modal').classList.add('show');
-            showCompQuestion();
-        }
-
         // 字体大小调节
         // 上下限按设计稿来:正文最小 24px(可读性下限),最大 40px。
         // 再小就真的读不下去了,再大一行放不下两个词。
@@ -2238,70 +2188,6 @@
                 if (Number.isFinite(saved)) size = saved;
             } catch (e) {}
             applyFontSize(Math.max(FONT_MIN, Math.min(FONT_MAX, size)));
-        }
-
-        function showCompQuestion() {
-            const content = document.getElementById('comp-content');
-            if (compIndex >= compQuestions.length) {
-                showCompResult();
-                return;
-            }
-            const q = compQuestions[compIndex];
-            content.innerHTML = `
-                <div class="comp-progress">${compIndex + 1} / ${compQuestions.length}</div>
-                <div class="comp-question">${q.q}</div>
-                <div class="comp-options">
-                    ${q.o.map((opt, i) => `<div class="comp-option" data-action="selectCompAnswer" data-arg="${i}" data-arg2="${q.a}">${opt}</div>`).join('')}
-                </div>
-            `;
-        }
-
-        function selectCompAnswer(selected, correct) {
-            document.querySelectorAll('.comp-option').forEach(o => o.style.pointerEvents = 'none');
-            if (selected === correct) {
-                document.querySelectorAll('.comp-option')[selected].classList.add('correct');
-                compCorrect++;
-            } else {
-                document.querySelectorAll('.comp-option')[selected].classList.add('wrong');
-                document.querySelectorAll('.comp-option')[correct].classList.add('correct');
-            }
-            setTimeout(() => {
-                compIndex++;
-                showCompQuestion();
-            }, 1200);
-        }
-
-        function showCompResult() {
-            const content = document.getElementById('comp-content');
-            const total = compQuestions.length;
-            const accuracy = Math.round((compCorrect / total) * 100);
-
-            content.innerHTML = `
-                <div class="comp-done">
-                    <div class="comp-done-icon">${accuracy >= 80 ? '<span class="ico ico-trophy ico--xl" aria-hidden="true"></span>' : accuracy >= 60 ? '<span class="ico ico-check ico--xl" aria-hidden="true"></span>' : '<span class="ico ico-book ico--xl" aria-hidden="true"></span>'}</div>
-                    <h3>${accuracy >= 80 ? '太棒了！' : accuracy >= 60 ? '还不错！' : '继续加油！'}</h3>
-                    <p class="done-sub">本章理解测验完成</p>
-                    <div class="comp-stats">
-                        <div class="comp-stat">
-                            <div class="comp-stat-value correct">${compCorrect}</div>
-                            <div>正确</div>
-                        </div>
-                        <div class="comp-stat">
-                            <div class="comp-stat-value wrong">${total - compCorrect}</div>
-                            <div>错误</div>
-                        </div>
-                    </div>
-                    <p class="done-sub">正确率: ${accuracy}%</p>
-                    <button class="btn btn-primary done-btn" data-action="closeCompModal">完成</button>
-                </div>
-            `;
-
-            // 更新统计
-            updateStats({ chapterRead: 1 });
-        }
-
-        function closeCompModal() {
-            document.getElementById('comp-modal').classList.remove('show');
         }
 
         // PWA 注册

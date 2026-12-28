@@ -1089,9 +1089,12 @@
         async function showVocabReview() {
             leaveTake();
             // 拉取到期复习队列 (上限 20)
-            const r = await fetch('/api/vocab/review-queue?limit=20');
-            const j = await r.json();
-            reviewQueue = j.queue || [];
+            try {
+                reviewQueue = await ReviewStore.queue();
+            } catch {
+                showToast('暂时无法加载复习记录，联网后再试');
+                return;
+            }
             reviewIdx = 0;
 
             // 切到复习视图
@@ -1134,8 +1137,8 @@
             card.innerHTML = `
                 <div class="vocab-card vocab-card--center">
                     <div class="vocab-card-meta">${reviewIdx + 1} / ${reviewQueue.length} · ${stateLabels[w.state] || w.state}</div>
-                    <div class="vocab-card-word">${w.word}</div>
-                    <button class="btn btn-secondary" id="vocab-translate-btn" data-action="lookupWord" data-arg="${w.word}"><span class="ico ico-search" aria-hidden="true"></span>查词意</button>
+                    <div class="vocab-card-word">${escapeHtml(w.word)}</div>
+                    <button class="btn btn-secondary" id="vocab-translate-btn" data-action="lookupWord" data-arg="${escapeHtml(w.word)}"><span class="ico ico-search" aria-hidden="true"></span>查词意</button>
                     <div id="vocab-translate-result" class="lookup-result"></div>
                     <div class="vocab-card-actions">
                         <button class="btn btn-danger" data-action="answerVocab" data-arg="false"><span class="ico ico-close" aria-hidden="true"></span>忘了</button>
@@ -1145,21 +1148,23 @@
                 </div>`;
         }
 
+        let answering = false;
         async function answerVocab(correct) {
-            const w = reviewQueue[reviewIdx];
+            const word = reviewQueue[reviewIdx];
+            if (!word || answering) return;
+            answering = true;
             try {
-                const r = await learningFetch('/api/vocab/review', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ word: w.word, correct }),
-                });
-                const j = await r.json();
-                if (j.success) {
-                    reviewQueue[reviewIdx].state = j.review.state;
+                const result = await ReviewStore.answer(word, correct);
+                if (!result.success && !result.pending) {
+                    showToast(result.error || '请重新打开复习');
+                    await showVocabReview();
+                    return;
                 }
-            } catch (e) { /* 静默 */ }
-            reviewIdx++;
-            showNextCard();
+                reviewIdx++;
+                showNextCard();
+            } finally {
+                answering = false;
+            }
         }
 
         async function lookupWord(word) {

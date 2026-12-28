@@ -226,7 +226,7 @@
                 </div>
             </footer>
 
-            <!-- 抽屉:目录 + 章节测验 + 跟读 + 翻译 + 生词本 + 阅读等级 -->
+            <!-- 抽屉:目录 + 本章练习 + 跟读 + 翻译 + 生词本 + 阅读等级 -->
             <aside class="reader-drawer" id="sidebar">
                 <div class="drawer-head">
                     <span><span class="ico ico-menu" aria-hidden="true"></span>更多</span>
@@ -297,10 +297,10 @@
                         </div>
                     </div>
 
-                    <!-- 章节测验放在跟读后面:侧栏常驻时,录音键要留在首屏,
+                    <!-- 本章练习放在跟读后面:侧栏常驻时,录音键要留在首屏,
                          测验是偶尔做的事,往下放不碍事。 -->
                     <button class="btn btn-secondary quiz-btn" id="btn-comp" data-action="showComprehensionModal">
-                        <span class="ico ico-target" aria-hidden="true"></span>章节测验
+                        <span class="ico ico-target" aria-hidden="true"></span>本章练习
                     </button>
 
                     <div class="sidebar-card">
@@ -413,7 +413,7 @@
     <div class="word-modal-overlay" id="comp-modal">
         <div class="word-modal word-modal--narrow">
             <div class="word-modal-header">
-                <div class="word-modal-word"><span class="ico ico-target" aria-hidden="true"></span>章节理解测验</div>
+                <div class="word-modal-word"><span class="ico ico-target" aria-hidden="true"></span>本章原文练习</div>
                 <button class="word-modal-close" data-action="closeCompModal" aria-label="关闭"><span class="ico ico-close" aria-hidden="true"></span></button>
             </div>
             <div id="comp-content">
@@ -435,9 +435,11 @@
         </div>
     </div>
 
+    <script src="/js/review-store.js"></script>
     <script src="/js/reading-position.js"></script>
     <script src="/js/audio-cache.js"></script>
     <script src="/js/reader-import.js"></script>
+    <script src="/js/chapter-practice.js"></script>
     <script src="/js/index.js"></script>
 </body>
 </html>

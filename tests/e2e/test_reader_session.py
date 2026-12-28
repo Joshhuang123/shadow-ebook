@@ -11,7 +11,7 @@ def reader(browser, tmp_db, clear_api_rate):
     from extensions import db, parent_data
     with db.write_txn() as conn:
         book = {'book': 'Demo', 'chapters': [
-            {'name': f'Chapter {i}', 'sentences': [f'Garden {i} number {n}.' for n in range(16)]}
+            {'name': f'Chapter {i}', 'sentences': [f'Garden lesson {i} number {n}.' for n in range(16)]}
             for i in range(2)]}
         conn.execute("INSERT INTO books VALUES ('demo',?,1,1)", (json.dumps(book),))
     parent_data._save_book_progress('demo', 1, 8)
@@ -63,3 +63,29 @@ def test_page_turn_during_recording(reader):
     assert origin.encode() in req.value.post_data_buffer
     reader.wait_for_load_state('networkidle')
     assert reader.locator('#score-value').text_content() != '85'
+
+
+def test_chapter_practice_checks_real_evidence_and_empty_state(reader):
+    reader.click('#btn-comp')
+    item = reader.evaluate('compQuestions[0]')
+    assert item['evidence'].startswith('Garden lesson 1')
+    reader.locator('.comp-option').nth(item['a']).click()
+    assert item['evidence'] in reader.inner_text('#comp-evidence')
+    assert reader.evaluate('compCorrect') == 1
+    reader.click('#comp-next')
+    assert reader.evaluate('chapterQuestions({sentences:["Hi"]})') == []
+
+
+def test_word_added_in_reader_is_due_in_tutor(reader):
+    reader.route('**/api/dict/*', lambda r: r.fulfill(
+        json={'success': True, 'meanings': [{'cn':'花园'}]}))
+    reader.locator('.word-inline').filter(has_text='Garden').first.click()
+    reader.wait_for_selector('.word-meaning-cn')
+    with reader.expect_response(lambda r: r.url.endswith('/api/parent/data')):
+        reader.click('#btn-add-vocab')
+    reader.goto(reader.url + 'tutor')
+    reader.evaluate('showVocabReview()')
+    assert reader.locator('.vocab-card-word').inner_text() == 'garden'
+    reader.locator('[data-action="answerVocab"][data-arg="true"]').click()
+    reader.wait_for_function('reviewIdx === 1')
+    assert reader.request.get(reader.url.replace('/tutor', '/api/vocab/stats')).json()['practicing'] == 1
